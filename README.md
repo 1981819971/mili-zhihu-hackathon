@@ -4,6 +4,8 @@
 
 **参赛**：知乎黑客松 S3 · 湾区共创季 —— 主题二「AI × 陪伴与交互 · 数字伙伴与人机新体验」
 
+**已接入知乎官方开放平台 API**：用「知乎搜索 API」为陪伴对话提供真实内容——老人要找人聊话题时，米粒从知乎取大家的经验和讨论，带溯源、标口吻。见 [知乎 API 接入说明](docs/ZHIHU-OPEN-API.md)。
+
 ---
 
 ## 一个真实的问题
@@ -47,6 +49,8 @@
 - `app/stream-speak.js`：流式首句起播，降低等待感
 - `android/`：原生层——离线唤醒 sherpa-onnx、流式 ASR、TTS、无障碍代操作、桌宠、状态备份
 - `eval/`：31 句 held-out 回归门禁（promptfoo 断言），只作不变量校验，不作进化证据
+- `app/agent-tools.js`：`search_zhihu` 工具——找知乎上的经验和讨论，继承健康红线（身体/症状词不搜），结果标注「别人经验不是医嘱」
+- `backend/zhihu_proxy.py`：**知乎开放平台 API 后端代理**——secret 只存服务器环境变量 `ZHIHU_ACCESS_SECRET`，前端零密钥；含错误码映射与额度缓存
 - `backend/`：服务端实现——账号 / 配对 / 药箱 / 健康数据（`mili_auth.py`）、语音识别与状态同步（`asr_server.py`）、开发服务器与豆包 TTS
 - `tests/*.test.mjs`：纯 Node 回归（记忆总线 / 三层上下文 / BM25 工具检索 / 流式幂等 / 演示模式 / 端到端 SSE 契约）
 - `docs/TECH-IMPLEMENTATION.md`：技术实现说明——系统边界、全链路、Agent 架构、意图识别、四层记忆、进化机制、验收与边界

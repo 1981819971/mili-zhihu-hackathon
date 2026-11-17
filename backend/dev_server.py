@@ -276,6 +276,17 @@ class H(BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         path = u.path
 
+        # 知乎开放平台搜索：本地代理注入 secret，不走下面的通用 /api 透传
+        # （上游 ECS 9001 没有知乎能力）。secret 只留在后端环境变量里。
+        if path == "/api/zhihu_search":
+            try:
+                import zhihu_proxy
+                code, body, ctype = zhihu_proxy.proxy_get(u.query)
+            except Exception as e:
+                code, body, ctype = 502, ('{"ok":false,"why":"zhihu proxy: %s"}' % e).encode("utf-8"), "application/json"
+            self._send(code, body, ctype)
+            return
+
         if path.startswith("/api/"):
             self._proxy("GET")
             return

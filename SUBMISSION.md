@@ -21,6 +21,16 @@
 
 DeepSeek API（工具选择）、火山引擎流式 ASR、豆包 TTS、sherpa-onnx（离线唤醒）、hls.js、AndroidX、OkHttp、promptfoo（回归断言）、three.js（桌宠 3D）
 
+## 知乎官方开放平台 API 的使用
+
+本作品使用知乎数据开放平台的**知乎搜索 API**（`developer.zhihu.com/api/v1/content/zhihu_search`）为陪伴对话提供真实内容：
+
+- **场景**：老人说「找点话题聊聊」「有没有人也这样」时，米粒经 `search_zhihu` 工具去知乎取大家的经验和讨论，带溯源链接、标注「这是别人的经验不是医嘱」
+- **调用链**：前端调本机后端 `/api/zhihu_search` → 后端注入 Access Secret 与秒级时间戳转发官方 API → 归一化结果返回。**密钥只在服务器环境变量，前端与仓库零密钥**
+- **安全**：继承米粒既有的健康红线——涉及身体/症状的问题一律不搜知乎（避免把网友经验当医嘱），代词/单字不搜，结果强制「别人经验」口吻
+
+接入手册（可复用）：`docs/ZHIHU-OPEN-API.md`。
+
 ## 技术亮点
 
 - 端侧四层记忆：semantic（语义证据校验）/ episodic（增量摘要）/ working（最近原文）/ procedural（成功工具序列重放）

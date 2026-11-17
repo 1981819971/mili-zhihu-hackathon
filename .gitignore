@@ -26,3 +26,5 @@ server/
 _device_extract/
 _device_source/
 *.apk
+__pycache__/
+*.pyc

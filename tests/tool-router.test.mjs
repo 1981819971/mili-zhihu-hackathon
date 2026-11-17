@@ -108,13 +108,15 @@ test('一键清空：改口样本登记进总线，clearAll 后归零', () => {
   assert.equal(sandbox.MILI_TOOL_ROUTER.stats().corrections, 0);
 });
 
-test('域目录完整覆盖真实 67 个工具，且没有编造的工具名', () => {
+test('域目录完整覆盖全部真实工具，且没有编造的工具名', () => {
   const env = { console, Math, JSON, Date, Promise, setTimeout, clearTimeout };
   env.window = env; env.globalThis = env;
   vm.createContext(env);
   vm.runInContext(fs.readFileSync(path.join(APP, 'agent-tools.js'), 'utf8'), env, { filename: 'agent-tools.js' });
   const real = env.MILI_TOOLS.schema().map((t) => t.function.name);
-  assert.equal(real.length, 67, `真实工具数变了：${real.length}`);
+  // 2026-11-17 新增 search_zhihu（知乎开放平台），工具数随功能增长，不再硬编码具体数字
+  assert.ok(real.length >= 67, `真实工具数异常缩水：${real.length}`);
+  assert.ok(real.includes('search_zhihu'), 'search_zhihu 没注册进工具表');
   const router = fs.readFileSync(path.join(APP, 'tool-router.js'), 'utf8');
   const missing = [...real].filter((n) => !router.includes("'" + n + "'"));  // 跨 vm realm 数组要复制到本 realm 再断言
   assert.deepEqual(missing, [], '这些工具没进任何检索域');

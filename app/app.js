@@ -3058,6 +3058,50 @@ async function searchWeb(q) {
   return o || [];
 }
 
+/* 知乎开放平台搜索（后端代理，secret 只在服务器上）。
+ * 与 searchWeb 的区别：知乎给的是「别人的经验和讨论」，不是客观事实。
+ * 所以这里压成「有人这么说」的口吻，并带上来源，绝不让模型当成医嘱或定论念。 */
+let __zhihuBusy = false;
+async function searchZhihu(q, count) {
+  if (__zhihuBusy) return null;                       // 防连点，节约邀测额度
+  __zhihuBusy = true;
+  try {
+    const url = '/api/zhihu_search?Query=' + encodeURIComponent(String(q || '').trim())
+      + '&Count=' + encodeURIComponent(count || 5) + '&SortBy=VoteUpCount:desc';
+    const res = await fetch(url, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+    if (!res.ok) return null;
+    const j = await res.json();
+    if (!j || !j.ok || !Array.isArray(j.items) || !j.items.length) return null;
+    // 压成 3 条以内，每条一句摘要，标明「知乎上有人说」
+    const items = j.items.slice(0, 3).map((it) => ({
+      title: it.title || '',
+      summary: String(it.summary || '').replace(/\s+/g, ' ').trim().slice(0, 90),
+      url: it.url || '',
+      author: it.author || '',
+      votes: it.votes || 0,
+    }));
+    return { items: items, query: j.query || q };
+  } catch (e) {
+    return null;
+  } finally {
+    __zhihuBusy = false;
+  }
+}
+
+/* 把知乎结果压成老人听得懂、且不当事实的口吻。*/
+function digestZhihu(r) {
+  if (!r || !r.items || !r.items.length) return null;
+  const lines = r.items.map((it, i) => {
+    const s = it.summary ? ('：' + it.summary) : '';
+    return (i + 1) + '）知乎上' + (it.author ? it.author + '说' : '有人说') + s;
+  });
+  return {
+    text: '知乎上大家是这么聊这个的。' + lines.join('。') + '。这是别人的经验，不是大夫的话，具体还得问医生。',
+    src: r.items[0].url || '',
+    items: r.items,
+  };
+}
+
 /* 把搜索结果压成老人听得懂的三句 */
 function digest(arr, q) {
   if (!arr.length) return null;
@@ -3196,6 +3240,14 @@ function wireAgent() {
         const dg = digest(arr, q);
         if (!dg) return null;
         return { text: dg.text, src: dg.src, results: arr };
+      } catch (e) { return null; }
+    },
+
+    /* 知乎站内搜索（官方开放平台，走后端代理）。别人经验/讨论，不是事实。 */
+    searchZhihu: async (q, count) => {
+      try {
+        const r = await searchZhihu(q, count);
+        return digestZhihu(r);
       } catch (e) { return null; }
     },
 
@@ -3363,7 +3415,7 @@ async function replaySkill(text, opts) {
         ? window.MILI_MEMO.add(k, x, '老人说的', meta) : null,
       memoFind: (q) => window.MILI_CONTEXT ? window.MILI_CONTEXT.recall(q) : window.MILI_MEMO.find(q),
       medCheck: () => ({ ok: false, detail: '重放不走药箱' }),
-      searchWeb: null, seeImage: null, log: () => {},
+      searchWeb: null, searchZhihu: null, seeImage: null, log: () => {},
     }), new Promise((resolve) => { timer = setTimeout(() => resolve({ ok: false, detail: '这一步等久了，还没确认办成。' }), 15000); })]);
     } catch (e) { r = { ok: false, detail: '这一步没办成。' }; }
     finally { toolLive = false; clearTimeout(timer); }
@@ -3480,6 +3532,12 @@ async function agentSay(text, quiet, opts) {
        又不可能开微信去找「话题」。 */
     voiceTools = (function () {
       const want = ['tell_time', 'recall'];
+      /* 2026-11-17 知乎黑客松：老人明确要「找话题/说点新鲜的」时，
+         再多挂一个 search_zhihu——它是纯查询工具，不碰任何 App，
+         不会重演 11-12「把话题当人、跑去开微信」的事故。
+         泛泛的「陪我聊/无聊」不挂，避免每轮都联网、白烧邀测额度。 */
+      const wantTopic = /找.{0,4}话题|说点(?:什么|新鲜|别的)|聊点(?:什么|新鲜)|讲点什么|来点话题|有没有啥聊的/.test(String(text || ''));
+      if (wantTopic) want.push('search_zhihu');
       try {
         const arr = window.MILI_TOOLS.schema().filter((t) => want.indexOf(t.function.name) >= 0);
         return arr.length ? arr : false;
