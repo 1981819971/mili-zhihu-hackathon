@@ -2,7 +2,7 @@
 
 > 本文是单一真源。改动 `app/memory.js` / `app/agent-memo.js` / `app/context.js` /
 > `app/tool-router.js` / `app/agent.js` 之前先读它。
-> 进化口径唯一真源：`knowledge/BOHACK.md §十三`、`参赛手册-日新.md` 文件头 11-11 订正。
+> 成长口径唯一真源：`eval/heldout.json` 的 meta 订正记录 + 本文 §记忆与成长。
 
 ---
 
@@ -101,7 +101,7 @@ DeepSeek 思考模式下的 tool loop 要求把该轮的 `reasoning_content` 原
 | 记忆怎么评 | LongMemEval（ICLR 2025，500 题） | 五能力：信息抽取 / 多会话 / 时序 / **知识更新** / 弃答；指标 Recall@k、NDCG、MRR；hybrid（向量+10% BM25+recency）Recall@1 83%→88% |
 
 > 口径红线：以上评测**只作不变量校验与回归门禁，不作进化证据**。
-> `eval/heldout.json` 的 meta 旧稿写「两次结果的差就是日新的证据」，已被 11-09 口径推翻。
+> `eval/heldout.json` 的 meta 旧稿写「两遍结果的差就是成长的证据」，已被 11-09 口径推翻。
 
 ---
 

@@ -470,25 +470,18 @@ public class Actions {
     }
 
     /**
-     * 按显示名找已装的 App。PackageManager 全量扫一遍，拿 label 对，
-     * 不再维护写死的名单 —— 用户装什么就能用什么。
+     * 按显示名找已装的 App（2026-11-19 换成 AppMatch 打分匹配）。
+     *
+     * 老版本只做「标签包含」，语音把字听成同音字（微薄/微博、斗音/抖音、
+     * 桃宝/淘宝）就找不着；系统应用还全被 listApps 过滤掉了，
+     * 相机/设置/日历只能靠写死包名。现在：全拼同音 + 首字母 + 别名 + 包含，
+     * 取分最高的一个，同分优先用户自己装的。
      */
     private String findAppByLabel(String want) {
         if (want == null || want.trim().isEmpty()) return null;
-        String w = want.trim();
-        android.content.pm.PackageManager pm = ctx.getPackageManager();
-        Intent probe = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(probe, 0)) {
-            String label;
-            try { label = String.valueOf(ri.loadLabel(pm)); } catch (Exception e) { continue; }
-            String pkg = ri.activityInfo.packageName;
-            if (pkg.startsWith("com.android.") || pkg.equals("android")) continue;
-            // 「悟空」能对上「悟空浏览器」，反过来也行
-            if (label.contains(w) || w.contains(label)) {
-                return pkg + "|" + label;
-            }
-        }
-        return null;
+        AppMatch.Hit h = AppMatch.find(ctx, want);
+        if (h == null) return null;
+        return h.pkg + "|" + h.label;
     }
 
     /**
@@ -502,14 +495,19 @@ public class Actions {
         String want = name == null ? "" : name.trim();
         if (want.isEmpty()) return fail("empty", "没说开哪个软件。");
         String hit = findAppByLabel(want);
-        if (hit == null) return fail("no_app", "这台手机里没找到叫「" + want + "」的软件。");
+        if (hit == null) {
+            String near = AppMatch.near(ctx, want, 3);
+            JSONObject o = fail("no_app", "这台手机里没找到叫「" + want + "」的软件。"
+                    + (near.isEmpty() ? "" : "有点像的是：" + near + "。"));
+            if (!near.isEmpty()) {
+                try { o.put("near", near); } catch (Exception ignored) {}
+            }
+            return o;
+        }
         int i = hit.indexOf('|');
         String pkg = hit.substring(0, i), label = hit.substring(i + 1);
         try {
-            Intent it = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
-            if (it == null) return fail("no_launch", "「" + label + "」打不开。");
-            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            ctx.startActivity(it);
+            if (!AppMatch.launch(ctx, pkg)) return fail("no_launch", "「" + label + "」打不开。");
             noteOften("app", label);
             JSONObject o = ok("open_app", label + "打开了。");
             o.put("pkg", pkg);

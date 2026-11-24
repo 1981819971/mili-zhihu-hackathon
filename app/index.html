@@ -112,7 +112,7 @@
 
     <!-- 血压 / 血糖告警条：只在超标时出现，正常时整块 hidden（不占位）。
          老人一打开，最该看的就是这一行。平时不显示，所以它不会把米粒挤小。 -->
-    <button class="vitalcard" id="vitalWarn" hidden>
+    <div class="vitalcard" role="button" tabindex="0" id="vitalWarn" hidden>
       <div class="vitalhd">
         <span class="vitalnm" id="vwName">血压</span>
         <span class="vitaltag warn" id="vwTag">偏高</span>
@@ -121,8 +121,8 @@
         <b id="vwSys">148</b><span class="sep">/</span><b id="vwDia">92</b><i>mmHg</i>
       </div>
       <p class="vitalsay" id="vwSay">比平时高。先坐下歇五分钟再量一次。</p>
-      <p class="vitalsub" id="vwSub">要告诉家里人吗？点一下，它就发过去。</p>
-    </button>
+      <div class="vitalacts" id="vwActs"><button id="vwTell">告诉家里人</button><button id="vwOK">知道了</button></div>
+    </div>
 
     <!-- 快捷入口与药盒行：结构保留（app.js 要往里写），但 CSS 里首页已隐藏。
          退到「常用」页去 —— 想看电视就说，说不清再点。 -->
@@ -131,7 +131,7 @@
     <!-- 接下来要做：吃药卡。点卡片进药箱，点「吃过了」当场记一笔。 -->
     <div class="medrow" id="medRow" role="button" tabindex="0">
       <span class="mico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-40 12 12)"/><path d="M8.5 8.5l7 7"/></svg></span>
-      <span class="mtx"><span class="t1">今天要吃的药</span><span class="t2" id="medCap">还没填，让家里人帮你加</span></span>
+      <span class="mtx"><span class="t1">今天要吃的药</span><span class="t2" id="medCap">还没填药</span></span>
       <button class="mtake" id="medTaken">吃过了</button>
     </div>
 
@@ -149,7 +149,7 @@
         <button class="cbtn" id="camBtn" aria-label="拍照问米粒">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h2.6L8 5.6h8l1.4 1.9H20v11H4z"/><circle cx="12" cy="13" r="3.3"/></svg>
         </button>
-        <button class="chold callentry" id="holdBtn">点这儿，跟米粒说话</button>
+        <button class="chold callentry" id="holdBtn">说话</button>
         <button class="cbtn" id="kbBtn" aria-label="打字">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="6.6" width="18.8" height="10.8" rx="3"/><path d="M6.4 10h.01M9.8 10h.01M13.2 10h.01M16.6 10h.01M6.4 13.6h.01M9.8 13.6h.01M13.2 13.6h.01M16.6 13.6h.01"/></svg>
         </button>
@@ -192,7 +192,7 @@
     <!-- 通话条：打开就在通话。这条只在「通着」的时候露出来，告诉他三件事 ——
          还在听、通了多久、怎么挂。 -->
     <div class="callbar" id="callBar" hidden>
-      <p class="cbsub"><b class="cbname">米粒</b><span id="cbSub">在听 · 您说</span></p>
+      <p class="cbsub"><b class="cbname">米粒</b><span id="cbSub">在听</span></p>
       <p class="cbtime" id="cbTime">00:00</p>
       <div class="cbrow">
         <button class="cbr" id="cbMic" aria-label="麦克风">
@@ -229,7 +229,7 @@
       <h2>它替你记着的</h2>
     </div>
     <!-- 2026-11-05 菲尔特：「老人看这个玩意儿吗」。
-         原来这页写的是「它记住的事 3」「日新 常用话听懂 22/28 句」——
+         原来这页写的是「它记住的事 3」「常用话听懂 22/28 句」——
          全是给评委看的内部指标，老人一句读不懂。现在头一句先讲人话，
          数字缩到底下一行小字。 -->
     <div class="prog" style="flex:none;margin-bottom:12px">
@@ -362,7 +362,7 @@
   <!-- ⑦ 家人端 -->
   <section class="page" id="page-famhome">    <div class="nav"><span class="navsp"></span><h2>家人端</h2><span class="navsp"></span></div>
     <div class="scroll">
-      <p class="cp small" id="famWho" style="margin-top:2px">替爸妈管着呢。药由你填，闹钟由你定——一个时段只提醒一次，不会催着多吃。</p>
+      
 
       <!-- 老人今天怎么样：家属打开这一页，三十秒内要能判断「要不要紧」 -->
       <div id="famOverview"></div>
@@ -409,7 +409,7 @@
       <h2>药箱</h2>
       <button class="act" id="addMedBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
-    <p class="hintline" style="margin:0 2px 10px">这些是家里人替你填的。你问哪颗，它就答哪颗。</p>
+    
     <div class="scroll" id="medList"></div>
   </section>
 
@@ -492,7 +492,7 @@
 
         <p class="sec">账号</p>
         <div class="panel" id="loginBox">
-          <p class="cp small" id="loginHint" style="margin:0 0 12px">家里人在这一格替老人登录一次，之后开机就是登录态，不用再输。</p>
+          
           <div class="segbar" id="accRoleSeg" style="margin-bottom:12px">
             <button data-accrole="elder" class="on">我是老人</button>
             <button data-accrole="fam">我是家人</button>
@@ -514,7 +514,7 @@
 
         <p class="sec">和家里人连上</p>
         <div class="panel" id="pairBox">
-          <p class="cp small" id="pairHint" style="margin:0 0 12px">各自登好以后，一端出码、另一端填码，就通了。</p>
+          
           <div style="display:flex;gap:10px">
             <button class="act-btn" id="pairNewBtn" style="flex:1;margin:0">出个码</button>
             <button class="act-btn ghost" id="pairScanBtn" style="flex:1;margin:0">扫对方的码</button>
@@ -663,7 +663,7 @@
           <div class="paystep"><span class="pn">2</span><span class="pt">跳到微信或支付宝，再输一次密码</span></div>
           <div class="paystep" style="border-top:0"><span class="pn">3</span><span class="pt">付完了回来，米粒记一笔</span></div>
         </div>
-        <p class="cp small" style="margin:14px 2px 0">米粒不碰你的钱。它只负责把码认出来、把金额念给你听。</p>
+        
       </div>
     </div>
   </section>
@@ -706,9 +706,9 @@
       <div id="regS3" hidden>
         <div class="paycard" style="margin-top:16px;text-align:left">
           <p class="payto" style="margin:0 0 10px">要挂的号</p>
-          <div class="paystep" style="border-top:0;padding-top:0"><span class="pn">科</span><span class="pt" id="regOutDept">—</span></div>
-          <div class="paystep"><span class="pn">院</span><span class="pt" id="regOutHosp">—</span></div>
-          <div class="paystep"><span class="pn">时</span><span class="pt" id="regOutWhen">—</span></div>
+          <div class="paystep" style="border-top:0;padding-top:0"><span class="pn">科室</span><span class="pt" id="regOutDept">—</span></div>
+          <div class="paystep"><span class="pn">医院</span><span class="pt" id="regOutHosp">—</span></div>
+          <div class="paystep"><span class="pn">日期</span><span class="pt" id="regOutWhen">—</span></div>
         </div>
         <!-- 挂号这一步米粒替不了：占号要身份证号、要医院那边的排班，赛会项目拿不到。
              所以默认给的是「让家里人替我挂」——这条真能落地，直接进家人端。
@@ -1101,7 +1101,9 @@ window.__MODE = window.__MODE ||
        内核从来没接线，页面上跑的还是老正则 —— 这就是「什么都做不了」的根。 -->
 <script src="agent-memo.js?vmwh6zncq"></script>
 <script src="semantic-memory.js?vmwh6zncq"></script>
+<script src="deeplink-data.js?vmwh6zncq"></script>
 <script src="agent-tools.js?vmwh6zncq"></script>
+<script src="goto-app-tool.js?vmwh6zncq"></script>
 <script src="tool-router.js?vmwh6zncq"></script>
 <script src="stream-speak.js?vmwh6zncq"></script>
 <script src="agent.js?vmwh6zncq"></script>

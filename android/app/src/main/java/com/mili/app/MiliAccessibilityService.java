@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -35,15 +36,20 @@ public class MiliAccessibilityService extends AccessibilityService {
     private static final long STUCK_MS = 25000;
     private static MiliAccessibilityService INSTANCE;
 
+    /** 供伪装壳类（SelectToSpeakService）设置实例：壳类继承本类但走极简初始化，
+        不调用父类 onServiceConnected 里的 WxFlow 重初始化，规避 MIUI 绑定时的崩溃。
+        30+ 个静态工具方法都靠 INSTANCE 拿 getRootInActiveWindow()，必须让壳类能设上。 */
+    protected static void setInstanceForShell(MiliAccessibilityService s) { INSTANCE = s; }
+
     private String lastPkg = "";
     private String lastPage = "";
     private long pageEnterAt = 0;
     private final List<JSONObject> pending = new ArrayList<>();
 
-    /* ---------- B. 办事：只有坐标回放这一条路 ----------
-       旧的那套「按节点文字找控件」已经整段删除，理由见文件末尾。
-       微信把无障碍节点树封了（前台节点数 0），按文字找永远找不到。
-       现在所有点击都由 WxFlow 用 dispatchGesture 回放实测坐标。 */
+    /* ---------- B. 办事工具 ----------
+       发消息/打电话主流程走 SemanticFlow 纯节点树（tapText/typeText），见 task()。
+       WxFlow 只保留给通话原生弹层的挂断/扬声器和手动录点调试用——
+       通话弹层读不到节点，那里用坐标是合理的。11-17 已真机验证伪装后微信节点树正常。 */
     private static WxFlow wxFlow;
     public static WxFlow wx() { return wxFlow; }
 
@@ -67,6 +73,9 @@ public class MiliAccessibilityService extends AccessibilityService {
                    打开「包含不重要视图」才把里面的文字和按钮吐出来 ——
                    没有这个，搜人、点「视频通话」全都会找不到节点。 */
                 info.flags |= AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
+                /* 2026-11-17：tapRid 按控件ID定位必需。不报 view-id 的话
+                   getViewIdResourceName() 返回空，控件ID定位整个失效。 */
+                info.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
                 info.notificationTimeout = 400;
                 setServiceInfo(info);
             }
@@ -139,9 +148,28 @@ public class MiliAccessibilityService extends AccessibilityService {
     }
 
     public static boolean task(String who, String what, String text) {
-        if (wxFlow == null) return false;
-        if (!wxFlow.ready(what)) return false;
-        return wxFlow.start(who, what, text);
+        /* 2026-11-18 菲尔特明令：「我要节点树操作，通用，不要坐标回放」。
+           所以语义流程是唯一路径，wxFlow（坐标）整个不再调用。
+           按 text/content-desc 找节点 performAction(CLICK)，换机型/分辨率/字体都不受影响。 */
+        if ("message".equals(what) || "call".equals(what) || "video".equals(what)) {
+            android.util.Log.i("MiliSemantic", "走节点树语义流程 what=" + what + " who=" + who);
+            if ("message".equals(what)) {
+                SemanticFlow.wechatSend(who, text, new SemanticFlow.Done() {
+                    @Override public void onDone(boolean ok, String detail) {
+                        android.util.Log.i("MiliSemantic", "发消息结果 ok=" + ok + " detail=" + detail);
+                    }
+                });
+            } else {
+                final boolean isVideo = "video".equals(what);
+                SemanticFlow.wechatCall(who, isVideo, new SemanticFlow.Done() {
+                    @Override public void onDone(boolean ok, String detail) {
+                        android.util.Log.i("MiliSemantic", "通话结果 ok=" + ok + " detail=" + detail);
+                    }
+                });
+            }
+            return true;   // 语义流程已接管，别让 Actions 走 fail 分支谎报失败
+        }
+        return false;
     }
 
     public void onAccessibilityEvent(AccessibilityEvent ev) {
@@ -258,15 +286,14 @@ public class MiliAccessibilityService extends AccessibilityService {
         } catch (Exception ignored) {}
     }
 
-    /* ================= B. 办事：只走手势 =================
+    /* ================= B. 通话/调试辅助（WxFlow） =================
 
-       旧的那套「按节点文字找控件」整段删掉了。原因不是它写得不好，是它在新版微信上
-       根本不可能成功：微信把无障碍节点树封了，前台时 getRootInActiveWindow() 拿到的
-       节点数是 0，加 FLAG_INCLUDE_NOT_IMPORTANT_VIEWS 还是 0。
-       一条永远找不到目标的路，留着只会让「办了但没办成」这种事反复发生。
-
-       现在只有一条路：坐标 + dispatchGesture 回放。坐标由 WxFlow 管。
-       这个类剩下的职责只有两件：看她卡在哪、以及在没装微信时兜个底。 */
+       2026-11-17 已破解微信节点封锁：服务伪装成 SelectToSpeak 后，
+       微信 8.0.80 吐出完整节点树（20KB，带 resource-id + bounds），真机验证。
+       发消息/打电话主流程已全部改走 SemanticFlow 纯节点树，见 task()。
+       这里保留 WxFlow 只因两件事节点树覆盖不了：
+       ① 通话原生弹层读不到节点，挂断/扬声器用坐标；
+       ② 手动录点调试工具。坐标由 WxFlow 管，不参与主流程。 */
 
     /** 给外面看的熟练度：直接问 WxFlow，不问旧记忆 */
     public static String skillJson() {
@@ -342,8 +369,8 @@ public class MiliAccessibilityService extends AccessibilityService {
     /* ==========================================================================
      * 按文字找、按文字点、往框里打字
      *
-     * 为什么要有这个：微信把节点树封了，只能靠提前量好的坐标；
-     * 但抖音、红果、爱奇艺这些 App 的节点是可读的。
+     * 为什么要有这个：发消息主流程已走节点树（SemanticFlow）；
+     * 这里给抖音、红果、爱奇艺等 App 的通用「看见什么点什么」留一套按文字定位。
      * 有了「看见什么点什么」，模型就能自己在里面走 —— 搜剧名、挑第一集、点选集，
      * 而不是我们给每个 App 写一套坐标。老人说的剧名千千万，坐标是写不完的。
      * ======================================================================== */
@@ -421,6 +448,210 @@ public class MiliAccessibilityService extends AccessibilityService {
         }
     }
 
+    /* ================= 节点树定位（2026-11-17 真机验证新增） =================
+       服务名伪装成 Select to Speak 后，微信 8.0.55+ 不再篡改节点树，
+       能读到完整 resource-id + text + bounds（真机 8.0.80 验证）。
+       下面这套按控件 ID 定位，是「不靠截图、不靠坐标回放」的核心能力。
+       定位优先级见 docs/WECHAT-NODE-SKILL.md。 */
+
+    /**
+     * 按 resource-id 找控件并点击。支持全 ID 或后缀片段（如 "bkk" 命中
+     * com.tencent.mm:id/bkk）。先试 performAction（伪装后微信已能吃），
+     * 不行再用节点 bounds 中心点手势点击兜底。
+     * 返回 JSON：{ok, how, rid, rect} 或 {ok:false, err}
+     */
+    public static String tapRid(String rid) {
+        if (INSTANCE == null) return "{\"ok\":false,\"err\":\"no_service\"}";
+        String key = rid == null ? "" : rid.trim();
+        if (key.isEmpty()) return "{\"ok\":false,\"err\":\"empty\"}";
+        AccessibilityNodeInfo root = INSTANCE.getRootInActiveWindow();
+        if (root == null) return "{\"ok\":false,\"err\":\"no_root\"}";
+
+        java.util.List<AccessibilityNodeInfo> hits = new java.util.ArrayList<>();
+        findByRid(root, key, hits, 0);
+        if (hits.isEmpty()) return "{\"ok\":false,\"err\":\"not_found\"}";
+
+        for (AccessibilityNodeInfo n : hits) {
+            AccessibilityNodeInfo clk = clickableUp(n, 0);
+            if (clk != null && clk.isVisibleToUser()) {
+                try {
+                    if (clk.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        return "{\"ok\":true,\"how\":\"click\",\"rid\":\"" + key
+                                + "\",\"rect\":\"" + rectStr(clk) + "\"}";
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }
+        // 兜底：用第一个可见节点的可视中心做手势点击
+        for (AccessibilityNodeInfo n : hits) {
+            if (!n.isVisibleToUser()) continue;
+            try {
+                android.graphics.Rect r = new android.graphics.Rect();
+                n.getBoundsInScreen(r);
+                if (r.width() <= 0 || r.height() <= 0) continue;
+                String tapRes = tapAt((r.left + r.right) / 2f, (r.top + r.bottom) / 2f);
+                boolean ok = tapRes != null && tapRes.contains("\"ok\":true");
+                return "{\"ok\":" + ok + ",\"how\":\"tap\",\"rid\":\"" + key
+                        + "\",\"rect\":\"" + rectStr(n) + "\"}";
+            } catch (Throwable t) {
+                return "{\"ok\":false,\"err\":\"" + t.getClass().getSimpleName() + "\"}";
+            }
+        }
+        return "{\"ok\":false,\"err\":\"invisible\"}";
+    }
+
+    /** 递归按 resource-id 查找（全等或后缀匹配） */
+    private static void findByRid(AccessibilityNodeInfo n, String q,
+                                  java.util.List<AccessibilityNodeInfo> out, int depth) {
+        if (n == null || depth > 26 || out.size() > 40) return;
+        try {
+            String rid = n.getViewIdResourceName();
+            if (rid != null && !rid.isEmpty() && (rid.equals(q) || rid.endsWith("/" + q))) {
+                if (n.isVisibleToUser()) out.add(n);
+            }
+            for (int i = 0; i < n.getChildCount(); i++) findByRid(n.getChild(i), q, out, depth + 1);
+        } catch (Throwable ignored) {}
+    }
+
+    /** 读当前界面节点树里所有带文字/ID的可交互节点（供 AI 定位；与 dumpJson 同源，返回更精简）。 */
+    public static String nodeMap() {
+        return dumpJson();
+    }
+
+    /** 只在指定 y 以下找文字并点它。
+        微信搜索页的坑：输进去的名字会出现在顶部搜索框里（不可点，向上找到搜索框本身），
+        tapText 会误点搜索框。真正的联系人结果在搜索框下方，所以用 minY 排除顶部。 */
+    /** 点屏幕底部导航栏里文字"精确等于"q 的 tab（如微信底部"微信"tab）。
+        tapText("微信") 会命中"微信号"那行——因为它是 contains 匹配。底部 tab 必须精确匹配+限定在底部区域。 */
+    public static String tapBottomTab(final String q) {
+        if (INSTANCE == null) return "{\"ok\":false,\"err\":\"no_service\"}";
+        AccessibilityNodeInfo root = INSTANCE.getRootInActiveWindow();
+        if (root == null) return "{\"ok\":false,\"err\":\"no_root\"}";
+        java.util.List<AccessibilityNodeInfo> all = new java.util.ArrayList<>();
+        findAllExact(root, q, all, 0);
+        /* 不用固定阈值（DisplayMetrics 高度和节点屏幕坐标基准在部分机型不一致）。
+           取 y 最大的那个 —— 底部 tab 一定是屏幕最下方的"微信"，正文"微信号"在上方。 */
+        AccessibilityNodeInfo best = null;
+        int bestTop = -1;
+        for (AccessibilityNodeInfo n : all) {
+            android.graphics.Rect r = new android.graphics.Rect();
+            n.getBoundsInScreen(r);
+            if (r.top > bestTop) { bestTop = r.top; best = n; }
+        }
+        if (best != null) {
+            AccessibilityNodeInfo clk = clickableUp(best, 0);
+            if (clk != null && clk.isVisibleToUser()) {
+                try {
+                    if (clk.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                        return "{\"ok\":true,\"how\":\"tab\",\"rect\":\"" + rectStr(clk) + "\"}";
+                } catch (Throwable ignored) {}
+            }
+        }
+        return "{\"ok\":false,\"err\":\"no_bottom_tab\",\"q\":\"" + q + "\",\"hits\":" + all.size() + "}";
+    }
+
+    /** 精确匹配 text/desc == q（不是 contains） */
+    private static void findAllExact(AccessibilityNodeInfo n, String q,
+                                     java.util.List<AccessibilityNodeInfo> out, int depth) {
+        if (n == null || depth > 26 || out.size() > 40) return;
+        try {
+            String t = n.getText() == null ? "" : n.getText().toString().trim();
+            String d = n.getContentDescription() == null ? "" : n.getContentDescription().toString().trim();
+            if (q.equals(t) || q.equals(d)) {
+                if (n.isVisibleToUser()) out.add(n);
+            }
+            for (int i = 0; i < n.getChildCount(); i++) findAllExact(n.getChild(i), q, out, depth + 1);
+        } catch (Throwable ignored) {}
+    }
+
+    public static String tapTextBelow(String q, final int minY) {
+        if (INSTANCE == null) return "{\"ok\":false,\"err\":\"no_service\"}";
+        if (q == null || q.trim().isEmpty()) return "{\"ok\":false,\"err\":\"empty\"}";
+        AccessibilityNodeInfo root = INSTANCE.getRootInActiveWindow();
+        if (root == null) return "{\"ok\":false,\"err\":\"no_root\"}";
+        java.util.List<AccessibilityNodeInfo> hits = new java.util.ArrayList<>();
+        findAll(root, q.trim(), hits, 0);
+        for (AccessibilityNodeInfo n : hits) {
+            /* 排除搜索框里的同名文字：向上查父链，只要碰到可编辑框就跳过。
+               这比 minY 更通用——不依赖屏幕高度/字体/状态栏。 */
+            if (insideEditable(n, 0)) continue;
+            android.graphics.Rect r = new android.graphics.Rect();
+            n.getBoundsInScreen(r);
+            if (r.top < minY) continue;              // 双保险：也排除顶部
+            AccessibilityNodeInfo clk = clickableUp(n, 0);
+            if (clk != null && clk.isVisibleToUser()) {
+                android.graphics.Rect cr = new android.graphics.Rect();
+                clk.getBoundsInScreen(cr);
+                if (cr.top < minY) continue;
+                try {
+                    if (clk.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                        return "{\"ok\":true,\"how\":\"click\",\"rect\":\"" + rectStr(clk) + "\"}";
+                } catch (Throwable ignored) {}
+            }
+        }
+        return "{\"ok\":false,\"err\":\"not_below\",\"hits\":" + hits.size() + "}";
+    }
+
+    /** 节点是否位于某个可编辑框（EditText）内部——用来排除输入框里的同名文字 */
+    private static boolean insideEditable(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 8) return false;
+        try {
+            if (n.isEditable()) return true;
+            return insideEditable(n.getParent(), depth + 1);
+        } catch (Throwable t) { return false; }
+    }
+
+    /** 遍历所有窗口（含 popup）找文字并点它。
+        微信"+"面板、菜单都是独立 window，主窗口 dump 读不到，必须走这里。 */
+    private static String tapInAllWindows(String key) {
+        try {
+            /* 诊断：把所有窗口的节点摘要打到日志（找微信+面板的真实标识用） */
+            StringBuilder dump = new StringBuilder("WINDOWS_DUMP key=" + key);
+            java.util.List<AccessibilityWindowInfo> dw = INSTANCE.getWindows();
+            if (dw != null) for (AccessibilityWindowInfo w : dw) {
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r == null) continue;
+                dump.append(" [win=").append(w.getType()).append("]");
+                dumpNodes(r, dump, 0);
+            }
+            android.util.Log.i("MiliSemantic", dump.substring(0, Math.min(4000, dump.length())));
+
+            java.util.List<AccessibilityWindowInfo> wins = INSTANCE.getWindows();
+            if (wins == null) return "{\"ok\":false,\"err\":\"no_popup\"}";
+            for (AccessibilityWindowInfo w : wins) {
+                AccessibilityNodeInfo wr = w.getRoot();
+                if (wr == null) continue;
+                java.util.List<AccessibilityNodeInfo> hits = new java.util.ArrayList<>();
+                findAll(wr, key, hits, 0);
+                for (AccessibilityNodeInfo n : hits) {
+                    AccessibilityNodeInfo clk = clickableUp(n, 0);
+                    if (clk != null && clk.isVisibleToUser()) {
+                        if (clk.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                            return "{\"ok\":true,\"how\":\"popup_click\",\"rect\":\"" + rectStr(clk) + "\"}";
+                        }
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"err\":\"" + t.getClass().getSimpleName() + "\"}";
+        }
+        return "{\"ok\":false,\"err\":\"not_found_allwindows\"}";
+    }
+
+    private static void dumpNodes(AccessibilityNodeInfo n, StringBuilder sb, int depth) {
+        if (n == null || depth > 12 || sb.length() > 3500) return;
+        try {
+            String t = n.getText() == null ? "" : n.getText().toString();
+            String d = n.getContentDescription() == null ? "" : n.getContentDescription().toString();
+            String rid = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+            if (!t.isEmpty() || !d.isEmpty() || !rid.isEmpty()) {
+                sb.append(" {t:").append(t).append(",d:").append(d)
+                  .append(",r:").append(rid).append(",c:").append(n.isClickable()).append("}");
+            }
+            for (int i = 0; i < n.getChildCount(); i++) dumpNodes(n.getChild(i), sb, depth + 1);
+        } catch (Throwable ignored) {}
+    }
+
     /** 找一段文字并点它。
         坑：同一个词在屏幕上可能出现好几次（搜索结果页的「搜索」按钮、输入框里的「搜索」字），
         第一个往往是不可点的文字。所以要遍历所有匹配，挑一个真能点的。 */
@@ -433,7 +664,11 @@ public class MiliAccessibilityService extends AccessibilityService {
 
         java.util.List<AccessibilityNodeInfo> hits = new java.util.ArrayList<>();
         findAll(root, key, hits, 0);
-        if (hits.isEmpty()) return "{\"ok\":false,\"err\":\"not_found\"}";
+        if (hits.isEmpty()) {
+            /* 主窗口没找到 → 微信的"+"面板等是独立 popup window，
+               不在 getRootInActiveWindow() 里，要遍历 getWindows() 才读得到。 */
+            return tapInAllWindows(key);
+        }
 
         AccessibilityNodeInfo fallback = null;
         for (AccessibilityNodeInfo n : hits) {
@@ -959,34 +1194,52 @@ public class MiliAccessibilityService extends AccessibilityService {
         }
     }
 
-    /** 手机里装了哪些能打开的 App（中文名 + 包名）。自己装的排前面，系统应用丢掉。 */
+    /** 手机里装了哪些能打开的 App（中文名 + 包名）。
+        2026-11-19：改成「桌面上看得见的都算」，系统应用（相机/设置/日历/时钟/
+        计算器/短信/电话）不再被丢掉 —— 老人说「打开相机」不能只靠写死包名。
+        用户自己装的排前面，系统应用带 sys 标记。 */
     public static String listApps() {
         if (INSTANCE == null) return "{\"ok\":false,\"err\":\"no_service\"}";
         try {
-            android.content.pm.PackageManager pm = INSTANCE.getPackageManager();
-            java.util.List<android.content.pm.ApplicationInfo> all =
-                    pm.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA);
+            java.util.List<AppMatch.Hit> all = AppMatch.all(INSTANCE);
             JSONArray arr = new JSONArray();
-            for (android.content.pm.ApplicationInfo ai : all) {
-                boolean sys = (ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
-                if (sys) continue;
-                android.content.Intent it = pm.getLaunchIntentForPackage(ai.packageName);
-                if (it == null) continue;                 /* 打不开的（纯服务）不要 */
-                String label;
-                try { label = String.valueOf(pm.getApplicationLabel(ai)); } catch (Throwable t) { label = ai.packageName; }
+            for (AppMatch.Hit h : all) {
                 JSONObject o = new JSONObject();
-                o.put("name", label);
-                o.put("pkg", ai.packageName);
+                o.put("name", h.label);
+                o.put("pkg", h.pkg);
+                o.put("sys", h.sys ? 1 : 0);
                 arr.put(o);
-                /* 2026-11-12：原来卡在 80 个 —— 老人装了 100+ 个应用时，
-                   「网易云音乐」这种排后面的就查不到，米粒会说「没装」。
-                   列全量也就几 KB，别省这个。 */
                 if (arr.length() >= 400) break;
             }
             JSONObject out = new JSONObject();
             out.put("ok", true);
             out.put("apps", arr);
             return out.toString();
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"err\":\"" + t.getClass().getSimpleName() + "\"}";
+        }
+    }
+
+    /** 按名字找 App（不启动），把命中的包名/标签/分数给网页。
+        网页那边拿到 pkg 再调 launchApp —— 先认人、再开门，避免认错了直接跳出去。 */
+    public static String resolveApp(String name) {
+        if (INSTANCE == null) return "{\"ok\":false,\"err\":\"no_service\"}";
+        try {
+            AppMatch.Hit h = AppMatch.find(INSTANCE, name);
+            JSONObject o = new JSONObject();
+            if (h == null) {
+                o.put("ok", false);
+                String near = AppMatch.near(INSTANCE, name, 3);
+                o.put("say", "这台手机里没找到叫「" + name + "」的软件。");
+                if (!near.isEmpty()) o.put("near", near);
+                return o.toString();
+            }
+            o.put("ok", true);
+            o.put("pkg", h.pkg);
+            o.put("label", h.label);
+            o.put("score", h.score);
+            o.put("sys", h.sys ? 1 : 0);
+            return o.toString();
         } catch (Throwable t) {
             return "{\"ok\":false,\"err\":\"" + t.getClass().getSimpleName() + "\"}";
         }

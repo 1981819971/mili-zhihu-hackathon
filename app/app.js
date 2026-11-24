@@ -2556,7 +2556,7 @@ function setCvBadge(on) {
   if (!l) return;
   l.hidden = !on;
   const h = $('holdBtn');
-  if (h) h.textContent = on ? '我在听 · 点这儿停' : '点这儿，跟米粒说话';
+  if (h) h.textContent = on ? '我在听' : '说话';
   if (!on) return;
   cvState(window.__cvState || 'listen');
 }
@@ -3624,7 +3624,7 @@ async function agentSay(text, quiet, opts) {
       if (myTurn !== SS.turnId) return;
       try { ssEnd(finalText, myTurn); } catch (e) {}
     },
-    /* 日新页 RUN 1 专用：头一回听到这个说法，先真问一句再办。
+    /* 对照页 第一次 专用：头一回听到这个说法，先真问一句再办。
        产品平时不带这个标记，仍然是「能办就直接办」。 */
     askFirst: !!(opts && opts.askFirst),
   });
@@ -4908,9 +4908,9 @@ async function tryDo(text) {
   return false;
 }
 
-/* ---------- 日新引擎接管 ---------- */
+/* ---------- 成长引擎接管 ---------- */
 /* 老人那句土话（「把电视给我关喽」）过不了上面的正则，
-   但日新引擎学会了它指向哪个意图，这里就照着办。
+   但成长引擎学会了它指向哪个意图，这里就照着办。
    这是「第 1 版听不懂、第 2 版听得懂」真正落地的地方。 */
 const EVO_ACT = {
   tv: 'tv', tv2: 'tv', ir_on: 'ir_on', ir_off: 'ir_off', ir_hot: 'ir_hot',
@@ -5160,7 +5160,7 @@ async function handleSay(text, quiet, opts) {
       if (replay && replay.ok) {
         if (window.EVO) { try { EVO.hit(raw, hit.tools[0].name); } catch (e) {} }
         if (grown) announceGrow(grown);
-        /* 2026-11-12：给「日新·两次运行」页一个明确的回执。
+        /* 2026-11-12：给「前后对照」页一个明确的回执。
            这一句根本没进模型，trace 必须是空的 —— 0 轮 0 token 才是真证据。
            🚨 不能只说「办好了」就完：重放是静默执行的，不出一声，老人对着屏幕
            一片安静，会以为没听懂。这里必须替他把结果讲出来。 */
@@ -5215,7 +5215,7 @@ async function handleSay(text, quiet, opts) {
         if (r.did) await showAgentCards(raw, r);
         if (!isActive()) return cancelled();
         if (grown) announceGrow(grown);
-        /* 2026-11-12：日新页要拿真 trace / said 出数字与对话实录。
+        /* 2026-11-12：对照页要拿真 trace / said 出数字与对话实录。
            原来这里 return; 什么都不给，验收页只能去猜，现场必翻车。 */
         return r;
       }
@@ -5258,7 +5258,7 @@ async function handleSay(text, quiet, opts) {
     return;
   }
 
-  // 正则没接住 —— 交给日新引擎：它学会的说法能不能认出来
+  // 正则没接住 —— 交给成长引擎：它学会的说法能不能认出来
   /* evolve.js 是 11-07 的旧意图正则引擎，只保留作断网兜底。
      默认关闭，避免它和模型决策链路抢话；显式置位才启用。 */
   const did2 = window.__MILI_LEGACY_EVO ? await evoTry(raw) : null;
@@ -5674,7 +5674,7 @@ function renderDid() {
 
 /* ============ 渲染：它学会的 ============ */
 /* 每条都要能看出「学会了什么、行为变成什么样」，并且能删。
-   删掉就是回退 —— 赛题明文要的那一项。 */
+   删掉就是回退 —— 可清空、可回退是它的一项硬要求。 */
 const KIND_META = {
   recall: { ic: 'search', name: '会答了', desc: '下次不用再查' },
   slow:   { ic: 'heart',  name: '记不住', desc: '下次慢慢说两遍' },
@@ -6726,7 +6726,7 @@ function renderHubTask() {
   }
 }
 
-/* 赛会伙伴（2026 BoHack）。改名单只改这个数组。 */
+/* 关于米粒（知乎黑客松 S3）。改名单只改这个数组。 */
 const PARTNERS = {
   units: ['南开大学计算机学院', '宣怀学院', '南开大学卓越工程师学院', '天津大学人工智能学院'],
   firms: ['CALCULET', 'Dopamine', '力安 andOn', '联论科技', 'BAIONT QUANT', '智装天下',
@@ -6743,11 +6743,11 @@ function renderPartners() {
   host.hidden = false;
   const row = (arr) => arr.map((n) => '<span class="pbadge">' + esc(n) + '</span>').join('');
   host.innerHTML = ''
-    + '<p class="sec">赛会伙伴 <span class="sec-hint">2026 BoHack · 南开大学</span></p>'
+    + '<p class="sec">关于米粒 <span class="sec-hint">知乎黑客松 S3 · AI×陪伴</span></p>'
     + '<p class="plabel">合作单位</p><div class="prow">' + row(PARTNERS.units) + '</div>'
     + '<p class="plabel">合作企业</p><div class="prow">' + row(PARTNERS.firms) + '</div>'
     + '<p class="plabel">支持单位</p><div class="prow">' + row(PARTNERS.support) + '</div>'
-    + '<p class="cp small" style="margin-top:10px">米粒是为这个赛会做的陪伴助手。</p>';
+    + '<p class="cp small" style="margin-top:10px">米粒是一款记得住老人的语音陪伴助手。</p>';
 }
 
 /* 原生返回的 JSON 统一在这里拆，拆不出来就当没成功，不瞎猜 */
@@ -7059,11 +7059,12 @@ function renderVitalWarn() {
   }
   if ($('vwBig')) $('vwBig').className = 'vitalbig' + (bad.tone === 'bad' ? ' bad' : ' warn');
   if ($('vwSay')) $('vwSay').textContent = vitalSay(bad.kind, bad.tone, bad.sys, bad.dia, bad.val);
-  if ($('vwSub')) {
-    $('vwSub').textContent = bad.tone === 'bad'
-      ? '点一下，它就把这个数发给家里人。'
-      : '已经记下了。要不要告诉家里人，你说了算。';
-  }
+  if ($('vwTell')) $('vwTell').onclick = (e) => {
+    e.stopPropagation(); goPage('vital'); renderVital();
+  };
+  if ($('vwOK')) $('vwOK').onclick = (e) => {
+    e.stopPropagation(); el.hidden = true;
+  };
   el.onclick = () => { goPage('vital'); renderVital(); };
 }
 
@@ -10095,7 +10096,7 @@ function bootRefresh() {
     const fresh = (m) => m.takenAt && Date.now() - m.takenAt < 4 * 60 * 60 * 1000;
     if (on.length && on.every(fresh)) mc.textContent = '今天的药都吃过了';
     else if (on.length) mc.textContent = on.length + ' 颗 · ' + on[0].when;
-    else mc.textContent = '还没填，让家里人帮你加';
+    else mc.textContent = '还没填药';
   }
   try { checkDueTasks(); } catch (e) {}
 }
@@ -10276,7 +10277,7 @@ function boot() {
      现在一颗胶囊：点一下 = 通话开始。说完不用松手，它自己在听。 */
   const hold = $('holdBtn');
   if (hold) {
-    hold.textContent = '点这儿，跟米粒说话';
+    hold.textContent = '说话';
     hold.classList.add('callentry');
     /* 2026-11-09：必须传 'tap'。callEnter() 无参时 why='auto'，冷启动 10 秒内
        会被那道「不许程序自己进通话」的门直接吞掉 —— 老人开机就点说话没反应。 */
@@ -10546,13 +10547,13 @@ try {
    接线本身不联网、不花钱，启动时做掉最省事。 */
 try { wireAgent(); } catch (e) {}
 
-/* 日新引擎要用真表，不能自己抄一份 —— 抄的会跟正则脱节 */
+/* 成长引擎要用真表，不能自己抄一份 —— 抄的会跟正则脱节 */
 window.__INTENTS = INTENTS;
 /* 学错了、被自己撤掉的时候也说一声。承认错了比装作没事强。 */
 window.__EVO_UNDO = function (rec) {
   try { say('刚才那句我理解错了，已经改回去了。', 5400, { slow: true }); } catch (e) {}
 };
-/* 日新引擎自己学会一句时，回来告诉老人一声 —— 只告知，不要求他做任何事 */
+/* 成长引擎自己学会一句时，回来告诉老人一声 —— 只告知，不要求他做任何事 */
 window.__EVO_SAY = function (rec) {
   try { say('我记住你说的「' + rec.from + '」了，以后这么问我也懂。', 6200, { slow: true }); } catch (e) {}
   try { playAnim('nod', 1.2); } catch (e) {}
@@ -10648,7 +10649,7 @@ window.MILI = { state: S, mode: DEMO ? 'demo' : 'product', reset: () => { localS
    ?skin=cream 已废弃（2026-11-07）：奶油底＝屎黄，永久禁用，带参也不生效
 
    「进化」是真的：点过的图标记次，下次打开自动排到前面；顺序变了米粒
-   会主动说一句。现场两次运行就有可见差异，不需要后端、不需要写规则。
+   会主动说一句。前后两遍就有可见差异，不需要后端、不需要写规则。
    ========================================================================== */
 (function desk6(){
   var qs = new URLSearchParams(location.search);
@@ -10853,12 +10854,12 @@ window.MILI = { state: S, mode: DEMO ? 'demo' : 'product', reset: () => { localS
         { t:'挂号',         s:'让家里人替我挂',            go:'reg' },
         { t:'扫码付款',     s:'付款码',                    go:'pay' }
       ]},
-      { g:'米粒与日新', items:[
+      { g:'米粒的成长', items:[
         { t:'它替你记着的', s:'学会的事、没走通的事',      go:'learn' },
         { t:'办过的事',     s:'今天替你做了什么',          go:'did' },
         { t:'米粒的卡',     s:'身份与配对码',              go:'card' },
         { t:'家里人',       s:'家人端页面',                go:'famhome' },
-        { t:'学会 ' + learned + ' 条', s:'现场两次运行看它变准', info:true }
+        { t:'学会 ' + learned + ' 条', s:'陪久了就不用再问', info:true }
       ]}
     ];
     GROUPS.forEach(function(gr){
@@ -11069,7 +11070,7 @@ window.MILI = { state: S, mode: DEMO ? 'demo' : 'product', reset: () => { localS
       '<div class="f6card">' +
         '<div class="f6row">这台手机 <small>' + who + ' 在用</small></div>' +
         '<div class="f6row">米粒学会的 <small>' + learned + ' 条</small></div>' +
-        '<div class="f6row">进化状态 <small>现场两次运行看变化</small></div>' +
+        '<div class="f6row">成长状态 <small>越陪越懂你</small></div>' +
       '</div>' +
       '<button class="f6go" data-act="family">联系人与实体卡 <span>›</span></button>' +
       '<button class="f6go" data-act="me">账号与配对 <span>›</span></button>' +
@@ -11484,12 +11485,12 @@ window.MILI_FALL_NOW = function(by){
       (btn ? '<button class="f7soft" ' + (act || 'data-act="soon"') + '>' + btn + '</button>' : '') + '</div>';
   }
 
-  /* 「日新 · 两次运行」：所有数字来自当场真实运行，页面不预填任何结果。 */
+  /* 「前后对照」：所有数字来自当场真实运行，页面不预填任何结果。 */
   function h(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){
     return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
   function runCard(k){
     var r = (window.__F7_RUNS || {})[k];
-    var title = k === 'a' ? 'RUN 1 · 尝试' : 'RUN 2 · 进化';
+    var title = k === 'a' ? '第一次 · 要先问' : '后来 · 不用问';
     if (!r) return '<div class="f7run empty" data-run="' + k + '"><h4>' + title +
       '</h4><div class="ph">还没跑</div><div class="ph">现场第一句真跑出来才有数字</div></div>';
     var tools = (r.tools || []).join('、') || '无工具';
@@ -11529,14 +11530,14 @@ window.MILI_FALL_NOW = function(by){
   var SCREENS = {
     mine: function(){
       var d = D();
-      /* 只留真入口：健康档案/药箱/就诊人/健康行动/日新 都是实页；
+      /* 只留真入口：健康档案/药箱/就诊人/健康行动/成长 都是实页；
          「我的订单」是空壳假卡、「客服咨询」是 soon 假按钮 —— 源头删除。 */
       return nav('我的', { lead:true }) +
         '<div class="f7profile"><div class="f7add avatar static"><span class="av">' + ic('user') +
           '</span>' + esc(String(S.elderName || S.famName || S.accName || S.me || '长辈')) + '</div></div>' +
         '<div class="f7card">' +
           row('med', '药箱', 'medbox', d.meds + ' 种') +
-          row('spark', '日新 · 两次运行', 'renew') +
+          row('spark', '前后对照', 'renew') +
         '</div>' +
         '<div class="f7card">' + row('gear', '设置', 'personal') +
           '<button class="f7row" data-act="open9switch"><span class="ic">' + ic('heart') +
@@ -11634,13 +11635,13 @@ window.MILI_FALL_NOW = function(by){
         ['a','b'].forEach(function(k){
           var d = (runs[k] || {}).dialog || [];
           if (!d.length) return;
-          dialog.push('<div class="f7learnrow dim">' + (k === 'a' ? 'RUN 1' : 'RUN 2') + '</div>');
+          dialog.push('<div class="f7learnrow dim">' + (k === 'a' ? '第一次' : '后来') + '</div>');
           d.slice(0, 4).forEach(function(x){ dialog.push('<div class="f7learnrow">' + h(x) + '</div>'); });
         });
       } catch(e){}
       if (!dialog.length) dialog.push('<div class="f7learnrow dim">还没开口 · 跑第 1 次之后这里会出现真问句</div>');
-      return nav('日新 · 两次运行') +
-        '<div class="f7quote">「一次运行是尝试，第二次运行是进化」<small>官方主赛道口径</small></div>' +
+      return nav('前后对照') +
+        '<div class="f7quote">「陪得越久，越懂你在说什么」<small>同一句话，说两遍就知道</small></div>' +
         '<div class="f7ver">当前 v' + ver + ' <span>记住的事 ' + factN +
           ' 条</span><span>能直接办 ' + skillN + ' 条</span><span>数字全部现场产生</span></div>' +
         '<div class="f7run2">' + runCard('a') + runCard('b') + '</div>' +
@@ -11650,7 +11651,7 @@ window.MILI_FALL_NOW = function(by){
             '<button data-act="run1">跑第 1 次</button>' +
             '<button data-act="run2">跑第 2 次 · 同一句</button>' +
           '</div>' +
-          /* RUN 1 会真问一句，得有地方让老人把话答回去 —— 不然只有问没有答，
+          /* 第一次 会真问一句，得有地方让老人把话答回去 —— 不然只有问没有答，
              不是对话。答完这一句才真的动手（打开新闻页面）。 */
           '<input id="f7answerText" class="field" value="对，就这个" aria-label="老人回一句" placeholder="老人回一句，例如：对，就这个">' +
           '<div class="f7runbtns"><button data-act="answer">答这一句（真办）</button></div>' +
@@ -12105,9 +12106,9 @@ window.MILI_FALL_NOW = function(by){
         if (!txt) return;
         var t0 = Date.now();
         var slot0 = q('[data-run="' + k + '"]', root);
-        if (slot0) slot0.innerHTML = '<h4>' + (k === 'a' ? 'RUN 1 · 尝试' : 'RUN 2 · 进化') +
+        if (slot0) slot0.innerHTML = '<h4>' + (k === 'a' ? '第一次 · 要先问' : '后来 · 不用问') +
           '</h4><div class="ph">正在跑…</div>';
-        /* 🚨 2026-11-12 现场级修复：日新页原来只认 window.MILI_DEBUG，
+        /* 🚨 2026-11-12 现场级修复：对照页原来只认 window.MILI_DEBUG，
            而它仅在 ?debug=1 时挂载；APK 走 file:///android_asset/web/index.html，
            没有 debug 参数 → 点「跑第 1 次」直接显示「没接上智能体」。
            现在直接用同一闭包里现成的 handleSay，不另起链路、不加能力。
@@ -12125,7 +12126,7 @@ window.MILI_FALL_NOW = function(by){
         try {
           /* quiet 必须传 false：原来写 handleSay(txt, {})，{} 是 truthy，
              等于开了静音自测模式 —— 真追问对话在真机上根本不会出声。
-             RUN 1 带 askFirst → 模型先真问一句、不调工具；RUN 2 不带，走原链路。 */
+             第一次 带 askFirst → 模型先真问一句、不调工具；后来 不带，走原链路。 */
           Promise.resolve(sayFn(txt, false, k === 'a' ? { askFirst: true } : null)).then(function(ret){
             var tr = [];
             try {
@@ -12151,11 +12152,11 @@ window.MILI_FALL_NOW = function(by){
         } catch(e){ finish({ note: '调用失败：' + ((e && e.message) || '未知') }); }
         return;
       }
-      /* 2026-11-12：RUN 1 真问一句之后，老人得能把话答回去。
+      /* 2026-11-12：第一次 真问一句之后，老人得能把话答回去。
          答句走同一个 handleSay（不带 askFirst），会真调工具、真办事。
-         办成了再把这一串动作记到 RUN 1 那句原话名下 ——
+         办成了再把这一串动作记到 第一次 那句原话名下 ——
          下一句原话再来才能 0ms 直达，否则记的是「对，就这个」，
-         RUN 2 根本命中不了。 */
+         后来 根本命中不了。 */
       if (n.dataset.act === 'answer'){
         var ai = q('#f7answerText', root);
         var ans = ai ? String(ai.value || '').trim() : '';
@@ -12880,8 +12881,8 @@ window.MILI_FALL_NOW = function(by){
          '</span><span class="tx">录老人的声音<div class="sb">进引导第 8 步录，点一下开始、自己点一下结束</div></span><span class="go">›</span></button>';
     h += '<button class="v9row" data-do="openRhythm"><span class="ic" style="color:#5B4DF0">' + ic9('spark') +
          '</span><span class="tx">它记住了什么<div class="sb">事实与偏好 · 生活习惯 · 可删可清空</div></span><span class="go">›</span></button>';
-    /* 2026-11-12 菲尔特：「把日新板块换成演示模式」。
-       日新那页是给家人端看的两次运行对照，评委在台上没法跟着点；
+    /* 2026-11-12 菲尔特：「把成长板块换成演示模式」。
+       成长那页是给家人端看的前后两遍对照，评委在台上没法跟着点；
        这里换成一台手机就能演完的两遍。 */
     h += '<button class="v9row" data-do="demo"><span class="ic" style="color:#5B4DF0">' + ic9('spark') +
          '</span><span class="tx">比赛演示<div class="sb">说两遍：问两件 → 不问</div></span>' +

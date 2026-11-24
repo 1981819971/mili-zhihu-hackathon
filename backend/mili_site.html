@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F4F5FF">
+<title>米粒 · 让老人自己会用手机</title>
+<style>
+:root{
+  --bg:#F4F5FF; --card:#FFFFFF; --brand:#5B4DF0; --brand-soft:#EFEDFF;
+  --ink:#1B1D2E; --ink2:#4A4D63; --ink3:#8A8DA3; --line:#E8E8F2;
+  --r-lg:24px; --r-md:18px; --r-sm:12px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased; line-height:1.6;
+}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+.wrap{width:100%;max-width:1080px;margin:0 auto;padding:0 22px}
+
+/* ---------- 顶部条 ---------- */
+.topbar{position:sticky;top:0;z-index:60;background:rgba(244,245,255,.86);
+  backdrop-filter:saturate(180%) blur(14px);border-bottom:1px solid rgba(232,232,242,.9)}
+.topbar .wrap{display:flex;align-items:center;justify-content:space-between;height:58px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:.14em;font-size:15px}
+.logo i{width:22px;height:22px;border-radius:8px;background:var(--brand);display:inline-block;
+  position:relative;box-shadow:0 3px 10px rgba(91,77,240,.28)}
+.logo i::after{content:"";position:absolute;inset:6px 6px auto 6px;height:4px;border-radius:2px;background:#fff;opacity:.92}
+.logo i::before{content:"";position:absolute;left:6px;right:6px;bottom:6px;height:4px;border-radius:2px;background:#fff;opacity:.55}
+.tab{font-size:13px;font-weight:700;color:#fff;background:var(--brand);padding:8px 15px;border-radius:999px;
+  transition:opacity .18s}
+.tab:active{opacity:.85}
+
+/* ---------- 节 ---------- */
+.sec{position:relative;padding:72px 0 66px;min-height:94svh;display:flex;align-items:center;overflow:hidden}
+.sec.white{background:var(--card)}
+.sec.ink{background:#151726;color:#fff}
+.num{position:absolute;top:2px;right:10px;font-size:clamp(120px,24vw,210px);font-weight:800;
+  line-height:1;color:rgba(91,77,240,.06);letter-spacing:-.04em;pointer-events:none;user-select:none}
+.sec.ink .num{color:rgba(255,255,255,.045)}
+.kicker{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;letter-spacing:.1em;
+  color:var(--brand);background:var(--brand-soft);padding:6px 12px;border-radius:999px;margin-bottom:18px}
+.sec.ink .kicker{color:#B9B1FF;background:rgba(255,255,255,.08)}
+h2{font-size:clamp(26px,5.6vw,40px);line-height:1.25;margin:0 0 14px;font-weight:800;letter-spacing:-.02em}
+.lead{font-size:clamp(15px,3.6vw,17px);color:var(--ink2);margin:0;max-width:34em}
+.sec.ink .lead{color:#B5B8CC}
+
+/* ---------- 首屏 ---------- */
+.hero{padding-top:44px}
+.hero-grid{display:grid;gap:40px;align-items:center}
+.hero h1{font-size:clamp(32px,8.4vw,56px);line-height:1.16;margin:0 0 20px;font-weight:850;letter-spacing:-.03em}
+.hero h1 em{font-style:normal;color:var(--brand);position:relative}
+.hero h1 em::after{content:"";position:absolute;left:0;right:0;bottom:.06em;height:.24em;
+  background:rgba(91,77,240,.13);border-radius:4px;z-index:-1}
+.hero .lead{margin-bottom:28px;font-size:clamp(15px,3.8vw,17.5px);line-height:1.8;max-width:30em}
+.cta{display:inline-flex;align-items:center;gap:12px;background:var(--brand);color:#fff;font-weight:800;
+  font-size:17px;padding:17px 26px;border-radius:999px;box-shadow:0 12px 26px -10px rgba(91,77,240,.6);
+  transition:transform .16s,box-shadow .16s}
+.cta:active{transform:translateY(1px);box-shadow:0 6px 16px -8px rgba(91,77,240,.6)}
+.cta span.m{font-size:12.5px;font-weight:700;opacity:.82;border-left:1px solid rgba(255,255,255,.34);padding-left:12px}
+.hint{margin:14px 0 0;font-size:12.5px;color:var(--ink3);line-height:1.7}
+.trust{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.chip{font-size:12.5px;font-weight:700;color:var(--ink2);background:#fff;border:1px solid var(--line);
+  padding:7px 13px;border-radius:999px}
+.sec.white .chip{background:var(--bg);border-color:transparent}
+
+/* 手机样机 */
+.phone{width:100%;max-width:298px;margin:0 auto;background:#151726;border-radius:38px;padding:9px;
+  box-shadow:0 30px 60px -28px rgba(21,23,38,.5),0 0 0 1px rgba(21,23,38,.08)}
+.screen{background:#F7F7FE;border-radius:31px;padding:20px 15px 18px;min-height:452px;
+  display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden}
+.clock{font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin-top:8px}
+.date{font-size:12px;color:var(--ink3);margin-top:2px}
+.bubble{background:#fff;border-radius:16px 16px 16px 5px;padding:12px 14px;font-size:13.5px;
+  color:var(--ink);line-height:1.65;box-shadow:0 3px 12px rgba(27,29,46,.055)}
+.bubble b{color:var(--brand)}
+.bubble.me{margin-left:38px;background:var(--brand);color:#fff;border-radius:16px 16px 5px 16px;
+  box-shadow:0 8px 20px -8px rgba(91,77,240,.55)}
+.bubble.me b{color:#fff}
+.steps{display:flex;flex-direction:column;gap:9px;margin-top:auto}
+.step{display:flex;align-items:center;gap:10px;background:#fff;border-radius:13px;padding:11px 12px;
+  font-size:12.5px;font-weight:600;color:var(--ink2);box-shadow:0 2px 8px rgba(27,29,46,.04)}
+.step .dot{width:16px;height:16px;border-radius:50%;background:var(--brand-soft);color:var(--brand);
+  font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.step.done .dot{background:#E7F7EE;color:#22A06B}
+.mic{height:46px;border-radius:23px;background:var(--brand);color:#fff;font-size:14px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 10px 22px -10px rgba(91,77,240,.8)}
+.mic svg{width:15px;height:15px}
+
+/* ---------- 能力卡 ---------- */
+.cards{display:grid;gap:14px;margin-top:34px}
+.card{background:var(--bg);border-radius:var(--r-lg);padding:24px 22px}
+.sec.ink .card{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.07)}
+.card .ic{width:40px;height:40px;border-radius:13px;background:#fff;color:var(--brand);
+  display:flex;align-items:center;justify-content:center;margin-bottom:16px;box-shadow:0 3px 10px rgba(27,29,46,.055)}
+.sec.ink .card .ic{background:rgba(255,255,255,.1);color:#C6BFFF;box-shadow:none}
+.card h3{font-size:17px;font-weight:800;margin:0 0 8px}
+.card p{font-size:14px;line-height:1.8;color:var(--ink2);margin:0}
+.sec.ink .card p{color:#A9ADC2}
+.card .eg{margin-top:14px;font-size:13px;font-weight:700;color:var(--brand);background:#fff;
+  display:inline-block;padding:6px 11px;border-radius:9px}
+.sec.ink .card .eg{background:rgba(91,77,240,.2);color:#C6BFFF}
+
+/* ---------- 五条说明 ---------- */
+.notes{display:flex;flex-direction:column;gap:10px;margin-top:32px}
+.note{display:flex;gap:15px;background:#fff;border-radius:var(--r-md);padding:18px 20px;align-items:flex-start}
+.note .n{flex:0 0 auto;width:26px;height:26px;border-radius:9px;background:var(--brand-soft);color:var(--brand);
+  font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.note .t{font-size:14.5px;line-height:1.8;color:var(--ink2);margin:0}
+.note .t b{color:var(--ink);font-weight:800}
+.note.hi{background:var(--brand);}
+.note.hi .n{background:rgba(255,255,255,.2);color:#fff}
+.note.hi .t{color:#fff;font-weight:700;font-size:15px}
+.note.hi .t b{color:#fff}
+
+/* ---------- 三步 ---------- */
+.flow{display:grid;gap:12px;margin-top:32px;counter-reset:s}
+.fstep{display:flex;gap:14px;align-items:flex-start;background:var(--bg);border-radius:var(--r-md);padding:20px}
+.fstep .idx{flex:0 0 auto;width:30px;height:30px;border-radius:10px;background:var(--brand);color:#fff;
+  font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.fstep h4{margin:0 0 5px;font-size:15.5px;font-weight:800}
+.fstep p{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.8}
+.fstep code{background:#fff;padding:1px 6px;border-radius:6px;font-size:12.5px;color:var(--brand);font-weight:700}
+
+/* ---------- 底部 CTA ---------- */
+.end{text-align:center;padding:80px 0 76px}
+.end h2{margin-bottom:12px}
+.end .lead{margin:0 auto 30px}
+.end .meta{font-size:12.5px;color:var(--ink3);margin-top:16px;letter-spacing:.02em}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;text-align:center;
+  font-size:12px;color:var(--ink3);line-height:1.9}
+
+/* 移动端吸底下载 */
+.sticky-cta{position:fixed;left:0;right:0;bottom:0;z-index:70;padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top,rgba(244,245,255,.98) 55%,rgba(244,245,255,0));
+  display:flex;justify-content:center;transform:translateY(120%);transition:transform .28s ease}
+.sticky-cta.on{transform:none}
+.sticky-cta a{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;max-width:420px;
+  background:var(--brand);color:#fff;font-weight:800;font-size:16px;padding:15px;border-radius:16px;
+  box-shadow:0 12px 26px -12px rgba(91,77,240,.7)}
+
+@media(min-width:860px){
+  .sec{padding:96px 0 88px}
+  .hero{padding-top:60px}
+  .hero-grid{grid-template-columns:1.1fr .9fr;gap:56px}
+  .cards{grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}
+  .flow{grid-template-columns:repeat(3,1fr);gap:16px}
+  .notes{margin-top:40px}
+  .sticky-cta{display:none}
+  .note{padding:22px 24px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<div class="topbar"><div class="wrap">
+  <div class="logo"><i></i>米粒</div>
+  <a class="tab" href="__APK__">下载安装包</a>
+</div></div>
+
+<!-- 01 -->
+<section class="sec hero">
+  <div class="num">01</div>
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="kicker">测试版 · 2026-11-19</div>
+        <h1>老人说一句，<br>手机<em>自己动</em>。</h1>
+        <p class="lead">不用记图标在哪，不用学怎么输入。说「给女儿打视频」，米粒就自己搜名字、进微信、点通话——老人只需要说。</p>
+        <a class="cta" href="__APK__">下载安装包 <span class="m">__SIZE__</span></a>
+        <p class="hint">用手机浏览器打开本页下载，微信内置浏览器会拦截 APK。</p>
+        <div class="trust">
+          <span class="chip">Android 7.0 以上</span>
+          <span class="chip">装完开无障碍即可用</span>
+          <span class="chip">无需注册</span>
+        </div>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="clock">08:41</div>
+        <div class="date">11月19日 星期四 · 晴 12℃</div>
+        <div class="bubble">米粒，给女儿打个视频。</div>
+        <div class="bubble"><b>好，这就去。</b>找到「女儿」，正在打开微信…</div>
+        <div class="steps">
+          <div class="step done"><span class="dot">✓</span>微信已打开</div>
+          <div class="step done"><span class="dot">✓</span>搜索到「女儿」</div>
+          <div class="step done"><span class="dot">✓</span>视频通话已拨出</div>
+        </div>
+        <div class="mic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v10"/><path d="M8 6v7a4 4 0 0 0 8 0V6"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+          按住 跟米粒说话
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 -->
+<section class="sec white">
+  <div class="num">02</div>
+  <div class="wrap">
+    <div class="kicker">它能做什么</div>
+    <h2>三件事，<br>替老人省掉所有学习成本。</h2>
+    <p class="lead">不是又一个聊天机器人。它是长在手机上的一双手：听得懂话，也点得动屏幕上的每一个按钮。</p>
+    <div class="cards">
+      <div class="card">
+        <div class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-4-.9L3 21l1.9-4.9A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/></svg></div>
+        <h3>说话办事</h3>
+        <p>问天气、问今天几号、查吃药、想看谁就喊谁。它回话慢一点、字大一点，跟老人说话的样子。</p>
+        <span class="eg">「今天要不要带伞」</span>
+      </div>
+      <div class="card">
+        <div class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h2L10 8l-2 1.5a12 12 0 0 0 6.5 6.5L16 14l4 1.5v2A2.5 2.5 0 0 1 17.5 20 15 15 0 0 1 4 6.5z"/></svg></div>
+        <h3>微信真能用</h3>
+        <p>发消息、语音通话、视频通话，全是真的操作微信本身，不是演示动画。老人不用记「先点哪、再点哪」。</p>
+        <span class="eg">「给黄盛田打个语音」</span>
+      </div>
+      <div class="card">
+        <div class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></div>
+        <h3>应用都能开</h3>
+        <p>手机里装了的，喊名字就能开。说错了也认——「斗音」开抖音，「桃宝」开淘宝。</p>
+        <span class="eg">「打开相机」</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 -->
+<section class="sec">
+  <div class="num">03</div>
+  <div class="wrap">
+    <div class="kicker">先说清楚</div>
+    <h2>装之前，请先读完这五条。</h2>
+    <p class="lead">这不是成品，是我发给熟人体验的测试包。下面每一条都会真实影响你怎么用它。</p>
+    <div class="notes">
+      <div class="note"><span class="n">1</span><p class="t"><b>测试版</b>，仅用于感受产品形态，不保证持续可用。</p></div>
+      <div class="note"><span class="n">2</span><p class="t">调用的是我个人提供的 AI 接口额度，后续调整或关闭额度会导致功能失效，<b>不属于 bug</b>。</p></div>
+      <div class="note"><span class="n">3</span><p class="t"><b>无障碍是核心操作必需</b>，未开启则无法执行对话以外的功能。</p></div>
+      <div class="note"><span class="n">4</span><p class="t">微信相关功能基于系统适配实现，微信版本更新后可能失效，<b>不保证一定修复</b>。</p></div>
+      <div class="note hi"><span class="n">5</span><p class="t">用起来哪里别扭、哪里不对，<b>可以多多提建议啊。</b></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 -->
+<section class="sec white">
+  <div class="num">04</div>
+  <div class="wrap">
+    <div class="kicker">三步装好</div>
+    <h2>下载、允许、开无障碍。</h2>
+    <p class="lead">全程不到两分钟。第三步最关键：不开无障碍，它只能聊天，点不了手机。</p>
+    <div class="flow">
+      <div class="fstep"><span class="idx">1</span><div><h4>下载安装包</h4><p>用手机浏览器打开本页，点「下载安装包」。微信里点会被拦，复制链接到浏览器即可。</p></div></div>
+      <div class="fstep"><span class="idx">2</span><div><h4>允许安装</h4><p>系统提示「未知来源」时选择允许。这是侧载包，没有上应用商店。</p></div></div>
+      <div class="fstep"><span class="idx">3</span><div><h4>打开无障碍</h4><p>进 <code>设置 → 无障碍 → 已下载的服务 → 米粒</code>，打开开关。再给麦克风和通知权限。</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 -->
+<section class="sec ink end">
+  <div class="num">05</div>
+  <div class="wrap">
+    <div class="kicker">现在就装</div>
+    <h2>装一台给家里的老人试试。</h2>
+    <p class="lead">体验完告诉我卡在哪一步、哪句话它没听懂。这些比「挺好用」有用得多。</p>
+    <a class="cta" href="__APK__">下载安装包 <span class="m">__SIZE__</span></a>
+    <p class="meta">__VER__ · Android 7.0 以上 · 装完记得开无障碍</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">米粒 · 测试版　|　仅限熟人体验，不承诺长期维护</div>
+</footer>
+
+<div class="sticky-cta" id="scta"><a href="__APK__">下载安装包 · __SIZE__</a></div>
+<script>
+(function(){
+  var s=document.getElementById('scta'), shown=false;
+  function onScroll(){
+    var y=window.scrollY||document.documentElement.scrollTop;
+    var max=document.documentElement.scrollHeight-window.innerHeight;
+    var nearEnd = max>0 && (y/max)>0.93;
+    var want = y>420 && !nearEnd;
+    if(want!==shown){shown=want;s.classList.toggle('on',want);}
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});onScroll();
+})();
+</script>
+</body>
+</html>

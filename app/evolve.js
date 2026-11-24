@@ -3,9 +3,9 @@
    主链路是 agent.js 的模型工具选择，别再往这里加正则或拿它的考卷分数当进化证据。
    保留原因：现场 DeepSeek key 或网络挂了，仍能靠纯 localStorage 跑两次、能回退。
    ------------------------------------------------------------------
- 米粒 · 日新引擎（evolve.js）
+ 米粒 · 成长引擎（evolve.js）
    ------------------------------------------------------------------
-   赛题要求：现场跑两次，第二次必须比第一次好；说得清学到了什么；能回退。
+   设计目标：同一句话说两遍，第二遍比第一遍办得更快更准；说得清学到了什么；能一键回退。
 
    这里不是"加一个好看页面"，是一条真能跑的闭环：
 
@@ -644,7 +644,7 @@
     pg.innerHTML =
       '<div class="nav"><button class="back" id="evBack" aria-label="返回">' +
         '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>' +
-      '</button><span class="ttl">日新</span></div>' +
+      '</button><span class="ttl">成长</span></div>' +
       /* 🚨 2026-11-07：这里原来内联写了 padding-bottom:20px ——
          它把 .scroll 自己的「16+24 视线余量」覆盖掉了，滚到底最后一块会贴边被切。
          去掉内联，交给 .scroll 的规则统一管。 */

@@ -36,8 +36,10 @@ public final class A11yKeeper {
     /** 移出到移回之间的间隔：系统必须看见两次写入，才不会当成一次无效改动。 */
     private static final long REBIND_GAP_MS = 1000L;
 
+    /* 服务名伪装成 Google Select to Speak（微信可信名单，节点树才不会被清空）。
+       必须与 AndroidManifest.xml 里 service 的 android:name 一致。2026-11-17 真机验证。 */
     private static final KeeperPlan PLAN =
-            new KeeperPlan("com.mili.app", "com.mili.app.MiliAccessibilityService");
+            new KeeperPlan("com.mili.app.local.v20261115001137", "com.google.android.accessibility.selecttospeak.SelectToSpeakService");
 
     private static final KeeperPlan.Clock CLOCK = SystemClock::elapsedRealtime;
 

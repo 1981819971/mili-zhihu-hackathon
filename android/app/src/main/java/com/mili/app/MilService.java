@@ -135,7 +135,14 @@ public class MilService extends Service {
             catch (Exception e2) { Log.i(TAG, "onCreate 前台化失败 " + e2); }
         }
         Waker.schedule(this);          // 被清掉也能自己爬起来
-        A11yKeeper.startTicker(this);  // 无障碍掉线自动接回去（MIUI 强停会抹掉它）
+        /* 2026-11-18：无障碍自愈默认关。
+           A11yKeeper 的 REBIND 会在服务 10 秒没绑上时「移出→关→移入→开」逼系统重绑，
+           这台机器上表现为**整屏反复闪**——出门版根本不用无障碍（只要定位+TTS），
+           却被它拖进重绑循环。要用「替老人点手机」的产品版再手动开这个开关。 */
+        if (getSharedPreferences("mili", MODE_PRIVATE)
+                .getBoolean("a11y_keep_enabled", false)) {
+            A11yKeeper.startTicker(this);
+        }
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
         initTts();
         /* 跌落检测：手机自己发现，不靠老人开口（2026-11-10 菲尔特要求）。
@@ -145,6 +152,11 @@ public class MilService extends Service {
                 @Override public void onFallSuspected(float g) { onFall(g); }
             });
         } catch (Throwable t) { Log.i(TAG, "跌落检测没起来 " + t); }
+        /* 2026-11-18 出门感知：老人不用开口，米粒自己知道他出门了。
+           跟跌落检测同一个立场——发现权在手机，不在老人。
+           只做粗筛、只说该说的话、天气好就闭嘴。 */
+        try { GoingOut.start(this); }
+        catch (Throwable t) { Log.i(TAG, "出门感知没起来 " + t); }
         /* 开机一律按老人端来：唤醒要起、桌宠要显示。
            2026-11-08 事故复盘：以前这里读 family_mode，一次测试残留让它变成 false，
            开机后桌宠消失、喊米粒没反应 —— 一个临时 UI 状态不该决定系统级行为。 */

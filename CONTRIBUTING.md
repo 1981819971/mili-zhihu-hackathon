@@ -88,7 +88,7 @@ npx promptfoo eval --assertions eval/assertions.yaml --model-outputs eval/output
 
 ## 改记忆 / agent 之前（2026-11-13 新增）
 
-1. 先读 `docs/ARCHITECTURE.md`，它是机制单一真源；进化口径以 `BOHACK.md §十三` 为准。
+1. 先读 `docs/ARCHITECTURE.md`，它是机制单一真源；成长口径以 `eval/heldout.json` 的 meta 订正记录为准。
 2. **禁新增意图正则**。新能力 = 工具接 `agent-tools.js` + 写进 `tool-router.js` 的检索域目录。
 3. 每次改完跑：`node --test tests/*.test.mjs` 与 `node eval/run-eval.mjs`，把基线记进 `eval/results.json`。
 4. 评测数字只作不变量校验，**不拿它当「第二次比第一次好」的进化证据**。

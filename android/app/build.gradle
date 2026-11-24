@@ -7,7 +7,7 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.mili.app"
+        applicationId "com.mili.app.local.v20261115001137"
         minSdk 24
         targetSdk 34
         versionCode 1
@@ -24,10 +24,14 @@ android {
 
     buildTypes {
         debug {
-            minifyEnabled false
+            // 2026-11-18：开 R8 压缩（不改名，见 proguard-rules.pro），
+            // 配合已混淆的 assets/web/*.js，挡住随手解包看源码/抠 key。
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         release {
-            minifyEnabled false
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             // 用 debug 签名，保证能直接装
             signingConfig signingConfigs.debug
         }
@@ -42,6 +46,14 @@ android {
     androidResources {
         // 模型必须原样躺着：压缩后 sherpa 读 asset 要整体解压，首启会卡好几秒
         noCompress 'html', 'glb', 'onnx', 'txt'
+    }
+
+    /* 2026-11-19：发布包不跑 lint 致命检查。
+       本机 JDK 25 + AGP 8.5.2 的 lint 直接抛「25.0.1」崩掉（版本解析不认 JDK25），
+       跟代码质量无关，纯粹是工具链——别让它拦住出包。 */
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
     }
 }
 

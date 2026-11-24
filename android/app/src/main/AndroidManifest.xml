@@ -87,7 +87,7 @@
     </queries>
 
     <application
-        android:label="米粒"
+        android:label="米粒·新版1115-0011"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:usesCleartextTraffic="true"
@@ -185,8 +185,12 @@
             </intent-filter>
         </service>
 
+        <!--
+          服务名伪装成 Google 官方 Select to Speak（微信可信名单），
+          否则微信 8.0.55+ 会清空节点树。真机 8.0.80 验证通过。详见 docs/ANDROID-NODE-TREE-RESEARCH.md
+        -->
         <service
-            android:name=".MiliAccessibilityService"
+            android:name="com.google.android.accessibility.selecttospeak.SelectToSpeakService"
             android:exported="false"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

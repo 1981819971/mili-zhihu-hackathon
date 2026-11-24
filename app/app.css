@@ -1086,6 +1086,13 @@ img,video{max-width:100%}
   color:var(--ink-2);font-weight:600}
 .vitalsub{margin:var(--s2) 0 0;font-size:var(--t-body);color:var(--ink-3);
   line-height:var(--lh-tight)}
+/* 血压告警的两个动作：告诉家里人 / 知道了。按钮只写动作，不写状态。 */
+.vitalacts{display:flex;gap:var(--s2);margin-top:var(--s3)}
+.vitalacts button{flex:1;min-height:44px;border-radius:var(--r-pill);
+  border:1.5px solid var(--line);background:var(--card);color:var(--ink-2);
+  font-family:inherit;font-size:var(--t-body);font-weight:700;cursor:pointer}
+.vitalacts button#vwTell{background:var(--btn);color:var(--btn-ink);border-color:transparent}
+.vitalacts button:active{transform:scale(.98)}
 
 /* 趋势条：极简柱，不放坐标轴 —— 只看「往上还是往下」。
    没有柱的时候必须整条消失：否则空着 48px 高的一条，
@@ -1602,7 +1609,7 @@ html.big .page,html.big #tabs{zoom:1.18}
   font-size:var(--t-body);font-weight:700;color:var(--ink);
   letter-spacing:0}
 
-/* ---- 赛会伙伴墙（只在演示版出现）----
+/* ---- 关于米粒墙（只在演示版出现）----
    这页是给评委看的，不是给老人看的，所以字可以小、可以密。
    但仍然用同一套 token —— 不另开一套配色。 */
 .plabel{margin:var(--s3) var(--s1) var(--s2);font-size:var(--t-cap);
@@ -2757,7 +2764,7 @@ html.fam6 #page-hub > .scroll{padding-bottom:calc(132px + env(safe-area-inset-bo
 /* 子页顶栏自带一个白色返回块，跟 fixed 的紫色 ‹ 叠成双层，藏掉前者 */
 html.fam6 .page:not(#page-home):not(#page-famhome) .nav > .back{display:none}
 
-/* ===== 日新 · 两次运行（赛题硬要求的可视载体） ===== */
+/* ===== 前后对照 · 看它变懂（成长能力的可视载体） ===== */
 #fam7 .f7quote{
   background:#FFFFFF; border-radius:18px; padding:14px 16px; margin:2px 0 12px;
   font-size:16px; font-weight:700; color:#1B1D2E; line-height:1.5;
@@ -4045,3 +4052,24 @@ html.desk6 #page-home .dhint.thinking{color:#5B4DF0}
 #fam7 .f7st.wait .ic{color:#9A9FBA}
 /* 卡片下面的灰色小字说明（和页面底部原有的「部分能力还没接入」同一档字号颜色） */
 #fam7 .f7foot{margin:-6px 4px 14px; font-size:13px; line-height:1.6; color:#6B708C}
+
+/* 手环卡片（2026-11-19：新界面 device/guard 共用的真数据块） */
+#fam7 .f7bandcard .f7cardhead{display:flex; align-items:center}
+#fam7 .f7bandcard .f7bandrow{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:10px 0 6px}
+#fam7 .f7bandval{font-size:26px; font-weight:800; color:#1B1D2E; letter-spacing:-.01em}
+#fam7 .f7bandval.ok{color:#2FA36B}
+#fam7 .f7bandval.warn{color:#B96F00}
+#fam7 .f7bandval.bad{color:#E5484D}
+#fam7 .f7bandval.wait{font-size:17px; color:#9A9FBA; font-weight:600}
+#fam7 .f7bandhint{margin:2px 0 6px; font-size:13.5px; line-height:1.6; color:#4A4D63}
+
+/* 老人端首页心率条（2026-11-20）：抬头就能看见，不用点进任何页面 */
+#page-home .dheartbar{display:flex; align-items:baseline; gap:8px; margin:8px 4px 0; padding:8px 14px;
+  border-radius:14px; background:rgba(255,255,255,.86); font-size:14px; color:#6B708C}
+#page-home .dheartbar .dhlabel{font-weight:600; color:#4A4D63}
+#page-home .dheartbar .dhval{font-size:22px; font-weight:800; color:#9A9FBA; line-height:1}
+#page-home .dheartbar .dhval.ok{color:#1B1D2E}
+#page-home .dheartbar .dhval.warn{color:#B96F00}
+#page-home .dheartbar .dhval.bad{color:#E5484D}
+#page-home .dheartbar .dhunit{font-size:12.5px; color:#9A9FBA}
+#page-home .dheartbar.on{background:#fff; box-shadow:0 3px 12px rgba(27,29,46,.05)}

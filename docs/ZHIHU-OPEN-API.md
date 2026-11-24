@@ -7,6 +7,8 @@
 
 ---
 
+> 完整 Secret 见凭证库 `~/.workbuddy/knowledge/CREDENTIALS.md`「知乎开放平台」条目，代码/文档里一律用 `ZHIHU_ACCESS_SECRET` 环境变量或 `<your_access_secret>` 占位符。
+
 ## 0. 一句话
 
 知乎数据开放平台给开发者/Agent 提供官方数据能力（搜索、热榜、直答），
@@ -16,10 +18,10 @@
 ## 1. 申请 Access Secret（约 2 分钟）
 
 1. 打开个人中心 <https://developer.zhihu.com/profile>
-2. 用知乎账号登录（部分渠道提示需实名认证）
+2. 用知乎账号登录。⚠️ 是否必须实名认证：官方 Skill 原文只写"用知乎账号登录"，未提实名；第三方教程称"需实名认证否则拿不到 Secret"。两处口径不一致，以个人中心页面实际提示为准（2026-11-17 待实测）
 3. 点「申请新 Access Secret」，复制保存
 4. Secret **只显示一次**，当场存进凭证库（本项目规范：写 `~/.workbuddy/knowledge/CREDENTIALS.md`）
-5. 若要开通更多权限：邮件联系开放平台，说明使用场景和预估调用量，官方称 1 个工作日内处理
+5. 若要开通更多权限：邮件联系开放平台 <openplatform@zhihu.com>（工作日 09:00–18:00），提供使用场景与预估调用量，官方称 1 个工作日内处理
 
 **额度规则（邀测期）**：单账号最多 20 个 Secret，同账号所有 Secret 共享额度池。
 

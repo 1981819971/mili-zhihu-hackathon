@@ -476,7 +476,9 @@ public class MainActivity extends Activity {
     private org.json.JSONObject permState() {
         org.json.JSONObject o = new org.json.JSONObject();
         try {
-            String acc = getPackageName() + "/" + MiliAccessibilityService.class.getName();
+            /* 用伪装后的服务名检测（Manifest 里 service 已改为 SelectToSpeak 壳类）。
+               不改成 com.mili.app.MiliAccessibilityService 的话权限会永远显示未开启。 */
+            String acc = getPackageName() + "/" + com.google.android.accessibility.selecttospeak.SelectToSpeakService.class.getName();
             String on = android.provider.Settings.Secure.getString(
                     getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
             o.put("acc", on != null && on.contains(acc));
@@ -2608,11 +2610,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String tvNext() { return actions.tvNext().toString(); }
 
-        /* ---- 看屏幕、按字点、打字：模型自己在 App 里走 ----
-           微信封了节点树只能靠坐标；抖音、红果这些是可读的，
-           有这三个，它就能「搜剧名 → 点第一条 → 点选集」。 */
+        /* ---- 看屏幕、按字点、按控件ID点、打字：模型自己在 App 里走 ----
+           2026-11-17 起服务名伪装成 Select to Speak，微信 8.0.55+ 也吐节点树了，
+           优先用 tapRid（控件ID）/ tapText（文字），坐标只作最后兜底。 */
         @JavascriptInterface
         public String tapText(String q) { return MiliAccessibilityService.tapText(q); }
+
+        /** 按 resource-id 精确点控件（如 "bkk" 命中微信输入框）。真机 8.0.80 验证。 */
+        @JavascriptInterface
+        public String tapRid(String rid) { return MiliAccessibilityService.tapRid(rid); }
 
         @JavascriptInterface
         public String typeText(String t) { return MiliAccessibilityService.typeText(t); }
@@ -2647,30 +2653,18 @@ public class MainActivity extends Activity {
         /** 手机上装了哪些能打开的 App */
         @JavascriptInterface
         public String listApps() {
-            /* 无障碍没开的时候也能列应用：直接用 PackageManager，不依赖服务实例 */
+            /* 无障碍没开的时候也能列应用：直接走 AppMatch（PackageManager），不依赖服务实例。
+               2026-11-19：含系统应用（相机/设置/日历/时钟/计算器…），用户装的排前面。 */
             String r = MiliAccessibilityService.listApps();
             if (r != null && r.indexOf("\"ok\":true") >= 0) return r;
             try {
                 org.json.JSONArray arr = new org.json.JSONArray();
-                android.content.pm.PackageManager pm = getPackageManager();
-                java.util.List<android.content.pm.ApplicationInfo> all =
-                        pm.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA);
-                java.util.List<String[]> out = new java.util.ArrayList<String[]>();
-                for (android.content.pm.ApplicationInfo ai : all) {
-                    if ((ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) continue;
-                    if (pm.getLaunchIntentForPackage(ai.packageName) == null) continue;
-                    String label;
-                    try { label = String.valueOf(pm.getApplicationLabel(ai)); }
-                    catch (Throwable t) { label = ai.packageName; }
-                    out.add(new String[]{label, ai.packageName});
-                }
-                java.util.Collections.sort(out, new java.util.Comparator<String[]>() {
-                    @Override public int compare(String[] a, String[] b) { return a[0].compareTo(b[0]); }
-                });
-                for (int i = 0; i < out.size() && i < 400; i++) {
+                java.util.List<AppMatch.Hit> all = AppMatch.all(MainActivity.this);
+                for (int i = 0; i < all.size() && i < 400; i++) {
                     org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("name", out.get(i)[0]);
-                    o.put("pkg", out.get(i)[1]);
+                    o.put("name", all.get(i).label);
+                    o.put("pkg", all.get(i).pkg);
+                    o.put("sys", all.get(i).sys ? 1 : 0);
                     arr.put(o);
                 }
                 org.json.JSONObject res = new org.json.JSONObject();
@@ -3015,10 +3009,14 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void launchApp(String pkg) {
-            try {
-                Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
-                if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }
-            } catch (Exception ignored) {}
+            /* 走 AppMatch：它还要处理「@@dial / @@camera」这类没有桌面图标的系统入口
+               （真机上根本没有叫「电话」的应用，只有 DIAL 意图）。 */
+            if (!AppMatch.launch(MainActivity.this, pkg)) {
+                try {
+                    Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+                    if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }
+                } catch (Exception ignored) {}
+            }
         }
 
         /** 按中文名打开 App（2026-11-12 菲尔特：不管什么软件都要认得）。
@@ -3026,6 +3024,34 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String openByName(String name) {
             return actions.openAppByName(name).toString();
+        }
+
+        /** 只认人、不开门：按名字（同音字/首字母/土叫法都认）找出包名。
+            2026-11-19：网页先问「打开的是哪个」，确认了再 launchApp，
+            认错时不至于已经跳到别人界面上。 */
+        @JavascriptInterface
+        public String resolveApp(String name) {
+            String r = MiliAccessibilityService.resolveApp(name);
+            if (r != null && r.indexOf("\"err\":\"no_service\"") < 0) return r;
+            try {
+                AppMatch.Hit h = AppMatch.find(MainActivity.this, name);
+                org.json.JSONObject o = new org.json.JSONObject();
+                if (h == null) {
+                    o.put("ok", false);
+                    o.put("say", "这台手机里没找到叫「" + name + "」的软件。");
+                    String near = AppMatch.near(MainActivity.this, name, 3);
+                    if (!near.isEmpty()) o.put("near", near);
+                    return o.toString();
+                }
+                o.put("ok", true);
+                o.put("pkg", h.pkg);
+                o.put("label", h.label);
+                o.put("score", h.score);
+                o.put("sys", h.sys ? 1 : 0);
+                return o.toString();
+            } catch (Throwable t) {
+                return "{\"ok\":false,\"err\":\"pm_fail\"}";
+            }
         }
 
         /** 点掉开屏弹窗（淘宝双11 红包、升级提示这类）。

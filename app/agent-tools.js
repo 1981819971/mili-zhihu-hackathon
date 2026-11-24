@@ -1287,6 +1287,24 @@
       return { ok: true, detail: '点了「' + a.text + '」（' + (j.how || '') + '）' };
     });
 
+  /* 2026-11-17：节点树方案。服务名伪装成系统"随选朗读"后，微信等应用也吐控件树了。
+     按 resource-id 定位比按文字更准（文字会重复、会随版本改文案，控件ID相对稳）。 */
+  def('tap_rid',
+    '按控件ID精确点一个按钮或输入框，比按文字更准。控件ID从 ui_map 里看（形如 com.tencent.mm:id/bkk，也可以只写结尾 bkk）。找到就直接点，不用截图不用坐标。',
+    { rid: { type: 'string', description: '控件ID，如 bkk（微信输入框）、brc（联系人名）；写全名或结尾片段都行' } },
+    ['rid'],
+    function (a, E) {
+      const nn = n(E); if (!nn || !nn.tapRid) return noNative();
+      const g = accGuard(nn); if (g) return g;
+      const raw = nn.tapRid(String(a.rid || ''));
+      let j = null;
+      try { j = JSON.parse(raw); } catch (e) { return { ok: false, detail: '点不了。' }; }
+      if (!j || !j.ok) {
+        return { ok: false, detail: '这一屏没找到控件「' + (a.rid || '') + '」。可以先用 ui_map 看有哪些控件，或换 tap_text 按文字点。' };
+      }
+      return { ok: true, detail: '按控件ID点了（' + (j.how || '') + '）' };
+    });
+
   def('type_text',
     '往当前输入框里打一段字。搜索剧名、搜抖音内容时，点了搜索框之后用它。',
     { text: { type: 'string', description: '要打的字，如 甄嬛传、农村搞笑' } },
@@ -1554,6 +1572,53 @@
     return { ok: true, detail: say2, fastReply: say2, partial: true };
   }
 
+  /* ===== 直达任意主流 App 的具体功能（2026-11-24）
+     数据源：tofrankie/url-scheme-collection（MIT，195 条真实 scheme）。
+     菲尔特要的「语音提诉求 → 直接跳进具体界面、省去中间步骤」。
+     例：「打开支付宝付款码」→ alipay://platformapi/startapp?appId=20000056
+         「微信扫一扫」→ weixin://scanqrcode
+         「抖音搜广场舞」→ snssdk1128://search?keyword=广场舞
+     深链被系统/版本拒绝时如实说，不假装办成。 */
+  def('goto_app',
+    '直接跳进某个软件的具体功能界面，不用一步步点。' +
+    '老人说「打开支付宝付款码」「微信扫一扫」「抖音搜广场舞」「小红书搜菜谱」这类「软件名+要干什么」时用。' +
+    '只做跳转和搜索，不替老人付款、不点确认。和 open_app 的区别：open_app 只开首页，这个直达具体功能。',
+    {
+      app: { type: 'string', description: '软件名，如 微信、支付宝、抖音、淘宝、知乎。照老人说的填' },
+      feature: { type: 'string', description: '要用的功能，如 付款码、扫一扫、搜索、朋友圈、购物车' },
+      keyword: { type: 'string', description: '可选，搜索或填表时要输入的内容，如 广场舞、羽绒服' },
+    },
+    ['app', 'feature'],
+    function (a, E) {
+      const nn = n(E); if (!nn || !nn.deeplink) return noNative();
+      const DL = globalThis.MILI_DEEPLINK;
+      if (!DL) return { ok: false, detail: '深链表还没加载好，等一下再说。' };
+      const app = String(a.app || '').trim();
+      const feat = String(a.feature || '').trim();
+      const kw = String(a.keyword || '').trim();
+      const hit = DL.find(app, feat);
+      if (!hit) return { ok: false, detail: '这个软件的功能我还不会直接跳，先帮你打开软件吧。' };
+      // 需要参数但没给：如实问，不瞎编
+      if (hit.needs && hit.needs.length && !kw) {
+        return { ok: false, detail: '要直接跳到「' + hit.name + '」，得先告诉我' + hit.needs.join('、') + '。' };
+      }
+      let url = hit.scheme;
+      if (kw) {
+        const K = hit.needs && hit.needs.length ? hit.needs[0] : 'keyword';
+        url = DL.fill(url, { [K]: kw });
+      }
+      let r;
+      try { r = fromJava(nn.deeplink(url)); } catch (e) { r = { ok: false, detail: '' }; }
+      const say = '已经跳到' + app + '的' + hit.name + '了。';
+      if (r && r.ok) {
+        try { if (nn.dismissCovers) nn.dismissCovers(); } catch (e) {}
+        return { ok: true, detail: say, fastReply: say, deeplink: url };
+      }
+      // 深链不通：退回打开 App 首页，如实说（不谎称办成）
+      try { if (nn.launchApp) nn.launchApp(hit.key); } catch (e) {}
+      const say2 = '这个软件没认开那个功能，我把' + app + '打开了，您自己点一下' + hit.name + '。';
+      return { ok: true, detail: say2, fastReply: say2, partial: true, deeplink: url };
+    });
 
   def('remember',
     '把老人交代的事长期记住。吃药时间、家里人的名字和事、他的喜好，都记。' +
@@ -2191,6 +2256,8 @@
     exec: exec,
     has: (k) => !!T[k],
     count: () => Object.keys(T).length,
+    /* 外部模块注册工具（如深链表），不改本文件也能扩展能力 */
+    register: (name, desc, params, required, run) => def(name, desc, params, required, run),
     /* 自测用：不执行，只看会不会被认出来 */
     desc: (k) => (T[k] ? T[k].desc : null),
   };
