@@ -360,7 +360,7 @@ window.__petMode = petMode;   // 原生桥/调试也能切
 (function () {
   /* 走自己 ECS 的中继（9001/tv/）：手机 WebView 到境外 IP 全被墙，
      中继在阿里云上拉上游 + 分片预取缓存（实测冷 4s / 热 0.19s）。 */
-  const HOST = 'http://YOUR_SERVER_HOST:9001/tv/';
+  const HOST = 'http://47.95.28.27:9001/tv/';
   /* ==========================================================================
    * 2026-11-12 20:5x 换信源（菲尔特：CCTV 连不稳、加载太慢，要找更稳的）
    *
@@ -3066,7 +3066,7 @@ async function searchZhihu(q, count) {
   if (__zhihuBusy) return null;                       // 防连点，节约邀测额度
   __zhihuBusy = true;
   try {
-    const url = '/api/zhihu_search?Query=' + encodeURIComponent(String(q || '').trim())
+    const url = '/api/zhihu_search?q=' + encodeURIComponent(String(q || '').trim())
       + '&Count=' + encodeURIComponent(count || 5) + '&SortBy=VoteUpCount:desc';
     const res = await fetch(url, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
     if (!res.ok) return null;
@@ -3795,7 +3795,7 @@ function accPhoneMask(p) {
 }
 
 /* ============================================================================
- * 米粒自己的服务器（阿里云 YOUR_SERVER_HOST:9001，跟语音识别同一个进程）
+ * 米粒自己的服务器（阿里云 47.95.28.27:9001，跟语音识别同一个进程）
  *
  * 为什么换了：原来用第三方 BaaS，2026-11-05 一换登录账号，整个 App 的云端就废了。
  * 数据不在自己手里，就是这样。现在账号、配对、药箱全在 `/root/mili-data/mili.db`，
@@ -3817,7 +3817,7 @@ const MILI_API = (function () {
     const o = q.get('api');
     if (o && /^https?:\/\//i.test(o)) return o.replace(/\/+$/, '');
   } catch (e) {}
-  return 'http://YOUR_SERVER_HOST:9001';
+  return 'http://47.95.28.27:9001';
 })();
 
 /* 一张票走天下。角色存在 S.accRole 里（'elder' / 'fam'）。
@@ -12281,7 +12281,7 @@ window.MILI_FALL_NOW = function(by){
         var note = { t: Date.now(), text: nt, sent: false };
         try { localStorage.setItem('mili.note', JSON.stringify(note)); } catch(err){}
         try {
-          fetch('http://YOUR_SERVER_HOST:9001/state?k=mili-9019e53109019969&dev=note', {
+          fetch('http://47.95.28.27:9001/state?k=mili-9019e53109019969&dev=note', {
             method:'PUT', headers:{ 'Content-Type':'application/json' },
             body: JSON.stringify(note)
           }).then(function(){ note.sent = true;
@@ -13820,7 +13820,7 @@ window.MILI_FALL_NOW = function(by){
           }
         } catch(e){}
         try {
-          fetch('http://YOUR_SERVER_HOST:9001/state?k=mili-9019e53109019969&dev=note')
+          fetch('http://47.95.28.27:9001/state?k=mili-9019e53109019969&dev=note')
             .then(function(r){ return r.json(); })
             .then(function(j){
               if (j && j.t && j.t > noteSeen && j.t > Date.now() - 10*60*1000 && j.text){

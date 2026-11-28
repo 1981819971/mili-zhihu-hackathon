@@ -7,7 +7,7 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.mili.app.local.v20261115001137"
+        applicationId "com.mili.app.local.v20261124debug"
         minSdk 24
         targetSdk 34
         versionCode 1
