@@ -1,0 +1,1328 @@
+[
+ {
+  "type": "function",
+  "function": {
+   "name": "call_phone",
+   "description": "给通讯录里的人打电话。老人说「给X打个电话」「拨个号给X」「找X」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "who": {
+      "type": "string",
+      "description": "人名，从老人原话里取，一个字都别改（如 闺女、老二、李大夫）"
+     }
+    },
+    "required": [
+     "who"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "wechat_message",
+   "description": "在微信里给某个人发消息。老人说「给X发微信说…」「跟X说…」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "who": {
+      "type": "string",
+      "description": "收消息的人，照老人原话抄。微信备注名常就是「女儿」「老伴」「闺女」这类称呼，直接填，不要换成别的名字、也不要先 recall 查是谁；不要带「给」「跟」"
+     },
+     "text": {
+      "type": "string",
+      "description": "只是要发出去的那句话本身。他说「给王炳皓发消息说我想你了」，text 就是「我想你了」——不带「说」「发消息」「告诉他」这些字"
+     }
+    },
+    "required": [
+     "who",
+     "text"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "wechat_call",
+   "description": "在微信里给某人打语音或视频通话。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "who": {
+      "type": "string",
+      "description": "给谁打，照老人原话抄。「女儿」「老伴」「闺女」这类称呼就是微信备注名，直接填，不要改字、不要先 recall"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "voice",
+       "video"
+      ],
+      "description": "voice 语音，video 视频"
+     }
+    },
+    "required": [
+     "who",
+     "kind"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "wechat_redpacket",
+   "description": "在微信里给某人发红包。金额老人说了就用，没说就留空让他自己在屏幕上填。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "who": {
+      "type": "string",
+      "description": "发给谁"
+     },
+     "amount": {
+      "type": "string",
+      "description": "金额数字，如 88；老人没提金额就留空字符串"
+     }
+    },
+    "required": [
+     "who"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "send_sms",
+   "description": "给某人发短信。老人明说「发短信」才用，说「发消息」一般指微信。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "who": {
+      "type": "string",
+      "description": "发给谁"
+     },
+     "text": {
+      "type": "string",
+      "description": "短信内容，照原话"
+     }
+    },
+    "required": [
+     "who",
+     "text"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "ir_power",
+   "description": "用红外遥控开或关家电。老人说「把电视关喽」「开空调」「太热了」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "device": {
+      "type": "string",
+      "enum": [
+       "电视",
+       "空调"
+      ],
+      "description": "哪个家电"
+     },
+     "on": {
+      "type": "boolean",
+      "description": "true 打开，false 关掉"
+     }
+    },
+    "required": [
+     "device",
+     "on"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "open_map",
+   "description": "打开地图，带老人去某个地方。老人说「带我去X」「X怎么走」「去X一趟」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "place": {
+      "type": "string",
+      "description": "地名，从原话里取，别改字"
+     }
+    },
+    "required": [
+     "place"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "grab_redpacket",
+   "description": "把别人发来的微信红包领了，并告诉老人是谁发的、多少钱。老人说「领红包」「把红包收了」「有人给我发红包」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "tv_next",
+   "description": "换到下一个电视频道。老人说「换个台」「下个台」时用；点名了频道号就用 tv_channel。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "player_control",
+   "description": "控制正在播的视频：暂停、继续、上一集、下一集、全屏。老人说「暂停」「接着放」「下一集」「上一集」「全屏看」时用。不要用 open_url 或 play_video 重新开一遍 —— 那样会从头播。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "cmd": {
+      "type": "string",
+      "description": "只能是这几个之一：暂停、播放、上一集、下一集、全屏"
+     }
+    },
+    "required": [
+     "cmd"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "ui_map",
+   "description": "看清这一屏上有哪些能用手指点/能打字的地方，每一处都带百分比坐标。要做的事没有专门工具、或者 tap_text 说找不到 的时候，先用它看清，再用 tap_at 按坐标点。返回一行一处：「● 文字 @x,y」（●能点、✎能打字、·只是字）。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "tap_at",
+   "description": "按屏幕百分比坐标点一下。坐标从 ui_map 或 look_screen 里来（x、y 都是 0~100 的整数，屏幕左上角是 0,0，右下角是 100,100）。tap_text 找不到、或者要点图标/图片/播放器时用它。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "x": {
+      "type": "number",
+      "description": "横坐标百分比 0~100"
+     },
+     "y": {
+      "type": "number",
+      "description": "纵坐标百分比 0~100"
+     },
+     "why": {
+      "type": "string",
+      "description": "你要点的东西叫什么，说给老人听，如「选集按钮」"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "swipe_screen",
+   "description": "把当前屏幕翻一下（上滑看后面的内容、下滑往回、左滑右滑换页）。列表、聊天记录、商品页、设置页只看得到一半的时候用它。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "dir": {
+      "type": "string",
+      "enum": [
+       "up",
+       "down",
+       "left",
+       "right"
+      ],
+      "description": "往哪翻"
+     }
+    },
+    "required": [
+     "dir"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "wait_for",
+   "description": "等屏幕上出现某几个字再往下走（等页面打开、等搜索结果、等弹窗出来）。点完、搜完、发完都应该用它确认真的到了，不要点完就当成了。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "要等的字，屏幕上任何位置出现就算到了"
+     },
+     "sec": {
+      "type": "number",
+      "description": "最多等几秒，默认 6，最长 20"
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "find_text",
+   "description": "在屏幕上找一段字，只找不点，告诉你它在哪个坐标（找到就从这儿 tap_at 点下去）。想确认某句话在不在、按钮在哪、要不要往下翻，都用它。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "要找的字"
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "press_key",
+   "description": "按手机的实体键：回桌面（home）、返回（back）、最近任务（recents）、下拉通知栏（notifications）。没反映的时候别干等，先退一步看看现在到底在哪。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "type": "string",
+      "enum": [
+       "home",
+       "back",
+       "recents",
+       "notifications"
+      ],
+      "description": "按哪个"
+     }
+    },
+    "required": [
+     "key"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "long_press",
+   "description": "在某处按住不放（长按）。微信的复制、转发、删除、撤回，都在长按菜单里，点一下是出不来的 —— 这种时候用它，坐标同样来自 ui_map 或 find_text。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "x": {
+      "type": "number",
+      "description": "横坐标百分比 0~100"
+     },
+     "y": {
+      "type": "number",
+      "description": "纵坐标百分比 0~100"
+     },
+     "why": {
+      "type": "string",
+      "description": "你在长按什么，说给老人听"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "list_apps",
+   "description": "看看这台手机上都装了什么。只在「老人描述得很含糊、你实在拿不准是哪个 App」时才用。⚠ 想打开某个具体名字的软件，直接 open_app 就行，不用先查这个 —— open_app 自己会去系统里按名字找，查得到的比这里列的全。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "read_notifications",
+   "description": "看最近谁给你发了消息、装了什么（微信、短信、各种 App 的通知都在）。老人问「有人找我吗」「刚才谁发消息了」，或者你想知道刚才那条消息是谁发的，就用它。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "minutes": {
+      "type": "number",
+      "description": "只看最近几分钟，默认 60"
+     }
+    },
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "look_screen",
+   "description": "看一眼手机屏幕长什么样，能用来看懂界面（不只是读上面的字）。screen_text 读不出东西、或者老人指着屏幕问「这是啥」「这怎么弄」的时候用。它会回一段人话描述这个界面是什么、下一步能点哪里。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "question": {
+      "type": "string",
+      "description": "想问这个界面的什么。不填就默认问「这是什么界面、下一步该点哪里」"
+     }
+    },
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "scroll_screen",
+   "description": "把当前屏幕往下或往上翻一页。屏幕上看不到要找的东西时用 —— 列表很长、要往下看更多结果。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "dir": {
+      "type": "string",
+      "description": "down = 往下翻（看后面的），up = 往上翻（回前面）"
+     }
+    },
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "go_back",
+   "description": "按一下手机的返回键。走错界面、要退回上一层时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "answer_call",
+   "description": "接电话、接微信来电。老人说「接一下」「接了吧」「帮我接」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "hang_up",
+   "description": "挂断。老人说「挂了吧」「挂断」「别接了」「不接了」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "play_video",
+   "description": "打开视频软件给老人看片子。三种情况：说了片名就按片名找；只说了软件名就开那个软件；都没说（比如「接着看上次那个」）就开默认软件继续上次看的。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "app": {
+      "type": "string",
+      "description": "软件名，如 爱奇艺、芒果TV、抖音。老人没说就留空"
+     },
+     "show": {
+      "type": "string",
+      "description": "片子名，如 后会有期。老人没说就留空"
+     }
+    },
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "watch_video",
+   "description": "老人点名了内容在哪个 App / 平台（「我想看红果短剧」「去B站看」「爱奇艺那个剧」）时用这个。它会先看手机上有没有对应的 App，有就直接打开；没有才用浏览器搜。🚨 老人只说了片名、没说在哪个 App 看（「我想看天天耍大牌」）→ 不要用它，改用 search_in_app：先问一句在哪个 App 看。猜错平台要白等二十秒，比问一句贵得多。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "想看的内容或 App 名字，如「红果短剧」「哔哩」「新闻联播」"
+     }
+    },
+    "required": [
+     "name"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "volume",
+   "description": "调手机外放音量。老人说「声音大点」「声音小点」「太吵了」「听不见」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "description": "up 或 down"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "set_brightness",
+   "description": "调屏幕亮度。老人说「屏幕亮一点」「太暗了看不见」「调暗点刺眼」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "description": "up 或 down"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "media",
+   "description": "播放控制：暂停、接着放、下一集、上一集。老人说「暂停」「别放了」「下一集」「上一集」「接着放」时用。任何播放器都吃这一套。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "description": "pause / play / next / prev"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "tv_channel",
+   "description": "看 CCTV 的某个频道：中央一台、CCTV5、新闻频道、体育频道这些。注意：老人只泛泛说「看电视」用 watch_news；点名了频道号或频道名才用这个。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "channel": {
+      "type": "string",
+      "description": "频道，如 中央一台、CCTV5、新闻频道、体育"
+     }
+    },
+    "required": [
+     "channel"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "search_in_app",
+   "description": "在某个 App 里搜内容，并点开第一条。「抖音上搜 XX」「在红果里找某部剧」「爱奇艺搜 XX」都用这个。🚨 老人只说了片名、没说在哪个 App 看（「我想看 XX」「XX 最新一期」）→ 不要自己猜平台：先看他记忆里有没有用惯的平台，有就只用那个，一个字都别再问；记忆里没有，就问一句「您是在抖音看，还是快手？」。猜错平台要白等二十秒，比问一句贵得多。他答完这一句，平台就记下了，以后不再问。🚨 一次只调一个平台，绝对不许同时调好几个平台去试 —— 每调一次老人手机要真的开一个 App、等它加载，四个平台就是四倍等待，而且屏幕上会一个个弹出来乱跳。只调一个，看完结果再说。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "app": {
+      "type": "string",
+      "description": "在哪个 App 里搜，如 抖音、红果、爱奇艺"
+     },
+     "keyword": {
+      "type": "string",
+      "description": "搜什么，就是老人说的那个内容名"
+     }
+    },
+    "required": [
+     "keyword"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "tap_result",
+   "description": "点搜索结果里的第一条。搜索结果都是图片/视频块、没有文字，tap_text 点不到，用这个。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "screen_text",
+   "description": "看当前手机屏幕上都有什么字和按钮。用它来确认「现在在哪个界面」「搜索框在哪」「第一条结果是什么」。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "tap_text",
+   "description": "在当前界面上找这几个字，然后点它。找搜索框、点「搜索」按钮、点第一条视频、点「选集」，都用它。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "要点的那几个字，尽量短，如「搜索」「第一集」「选集」"
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "tap_rid",
+   "description": "按控件ID精确点一个按钮或输入框，比按文字更准。控件ID从 ui_map 里看（形如 com.tencent.mm:id/bkk，也可以只写结尾 bkk）。找到就直接点，不用截图不用坐标。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "rid": {
+      "type": "string",
+      "description": "控件ID，如 bkk（微信输入框）、brc（联系人名）；写全名或结尾片段都行"
+     }
+    },
+    "required": [
+     "rid"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "type_text",
+   "description": "往当前输入框里打一段字。搜索剧名、搜抖音内容时，点了搜索框之后用它。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "要打的字，如 甄嬛传、农村搞笑"
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "paste_text",
+   "description": "往当前输入框里粘一段字。type_text 说打上了、但屏幕上还是空的时，用它再试一次。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "要粘的字，和刚才要打的一样"
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "watch_news",
+   "description": "看新闻联播、央视、电视直播。老人说「看新闻」「新闻联播」「看电视」「开电视」「放个电视」时都用这个。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "play_direct",
+   "description": "放视频、开电视频道的最快方式。老人说「放一段豫剧」「看短剧」「打开中央一台」「看戏曲频道」「看新闻联播」都能走这个，一秒内全屏出画面。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "what": {
+      "type": "string",
+      "description": "老人说的内容名，照原话取，如 新闻联播、豫剧、短剧、中央一台、CCTV5"
+     }
+    },
+    "required": [
+     "what"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "get_weather",
+   "description": "查真实天气。老人问「冷不冷」「多少度」「要不要带伞」「明天天气怎么样」时用。**必须调这个工具拿真数据，绝对不许凭感觉说天气。**问明天就传 day=tomorrow，问后天就传 day=after，问今天或没说就留空。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "day": {
+      "type": "string",
+      "description": "today / tomorrow / after。老人问哪一天就填哪天"
+     }
+    },
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "take_photo",
+   "description": "用摄像头看一眼。facing=back 看老人举到镜头前的东西（药盒、说明书、单据）；facing=front 看老人自己。老人说「看看这个是啥」「帮我看看这个」时用 back。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "facing": {
+      "type": "string",
+      "enum": [
+       "front",
+       "back"
+      ],
+      "description": "front 看老人，back 看东西"
+     }
+    },
+    "required": [
+     "facing"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "open_app",
+   "description": "按名字打开手机上装的某个软件。老人说「打开X」「给我开X」时用。X 可以是任何装在手机上的软件（游戏、购物、银行、地图、视频都算），照原话填，别自己换成别的名字。⚠ 只是「打开」用这个；要在微信里发消息、打视频，用 wechat_message / wechat_call，别先开微信自己点。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "软件名，照老人原话抄，如 王者荣耀、淘宝、拼多多、微信、抖音"
+     }
+    },
+    "required": [
+     "name"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "open_url",
+   "description": "用浏览器打开一个网页。挂号、缴费、查社保这类具体页面用这个。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string",
+      "description": "完整网址，必须 http/https 开头"
+     }
+    },
+    "required": [
+     "url"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "shop_search",
+   "description": "在购物软件里搜商品，搜完停在商品列表让老人自己挑。老人说「我想在淘宝买件羽绒服」「拼多多上看看电饭煲」「京东搜个血压计」时用。只搜不买：不要下单、不要付款、不要点「立即购买」。老人没说哪个平台就默认淘宝。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "app": {
+      "type": "string",
+      "description": "哪个购物软件，如 淘宝、拼多多、京东。老人没说就留空"
+     },
+     "keyword": {
+      "type": "string",
+      "description": "买什么，照老人原话抄，别加「买」「的」这类字，如 羽绒服、电饭煲"
+     }
+    },
+    "required": [
+     "keyword"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "goto_app",
+   "description": "直接跳进某个软件的具体功能界面，不用一步步点。老人说「打开支付宝付款码」「微信扫一扫」「抖音搜广场舞」「小红书搜菜谱」这类「软件名+要干什么」时用。只做跳转和搜索，不替老人付款、不点确认。和 open_app 的区别：open_app 只开首页，这个直达具体功能。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "app": {
+      "type": "string",
+      "description": "软件名，如 微信、支付宝、抖音、淘宝、知乎。照老人说的填"
+     },
+     "feature": {
+      "type": "string",
+      "description": "要用的功能，如 付款码、扫一扫、搜索、朋友圈、购物车"
+     },
+     "keyword": {
+      "type": "string",
+      "description": "可选，搜索或填表时要输入的内容，如 广场舞、羽绒服"
+     }
+    },
+    "required": [
+     "app",
+     "feature"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "remember",
+   "description": "把老人交代的事长期记住。吃药时间、家里人的名字和事、他的喜好，都记。老人说「记住…」「以后…」「我每天早上八点吃…」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "fact": {
+      "type": "string",
+      "description": "理解实际语义后提取的简洁事实，保留否定和条件，不照抄口头语；不猜写专名。最终保存由语义记忆入口校验原始证据"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "fact",
+       "preference",
+       "event"
+      ],
+      "description": "fact 事实（如女儿叫小芳）；preference 喜好；event 要办的事/时间"
+     },
+     "key": {
+      "type": "string",
+      "description": "可选，同一事项沿用同一个稳定键，如 daughter.name；多个不同事项用不同键"
+     },
+     "replaces": {
+      "type": "string",
+      "description": "可选，更正旧事实时填记忆证据中的旧事实 id；不能凭空编造 id"
+     }
+    },
+    "required": [
+     "fact",
+     "kind"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "recall",
+   "description": "回想老人以前说过的事。他问「我上次说啥来着」「我女儿叫啥」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "要回想的关键词"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "add_task",
+   "description": "老人交代一件当场办不完的事，记下来，以后接着办。比如「明天提醒我交电费」「下周三陪我去医院」「等他来了告诉他一声」。只要不是现在就能办完的，都记。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "what": {
+      "type": "string",
+      "description": "要办什么，用老人原话，别改写"
+     },
+     "when": {
+      "type": "string",
+      "description": "什么时候办，比如 2026-11-06 或 2026-11-06 09:00；没提时间就留空"
+     }
+    },
+    "required": [
+     "what"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "list_tasks",
+   "description": "看看还有哪些事没办。老人问「我还有啥事没办」「上次让你记的那个」时用；每回开机也该自己看一眼，有到时间的就先提一句。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "finish_task",
+   "description": "一件事办完了就划掉，别让它一直挂着。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "待办的 id；只记得内容就写内容里的几个字也行"
+     }
+    },
+    "required": [
+     "id"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "check_meds",
+   "description": "查药箱：该不该吃药了、吃几颗、上次什么时候吃的。老人问「该吃药了吗」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "who": {
+      "type": "string",
+      "description": "具体哪个药，老人没说就留空，留空表示问「该不该吃药」"
+     }
+    },
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "set_alarm",
+   "description": "给老人设一个吃药提醒闹钟。老人说「每天几点提醒我吃X」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "hour": {
+      "type": "integer",
+      "description": "24 小时制的点，如早上八点就是 8"
+     },
+     "minute": {
+      "type": "integer",
+      "description": "分钟，没提就是 0"
+     },
+     "who": {
+      "type": "string",
+      "description": "药名或吃的人，如 降压药"
+     },
+     "dose": {
+      "type": "string",
+      "description": "剂量，如 一颗。老人没说就留空"
+     }
+    },
+    "required": [
+     "hour",
+     "who"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "search_web",
+   "description": "上网查**外面世界**的、会变的、你不确定的事实：新闻、政策、价格、电话号码、地名怎么走、某个人是谁、某样东西在哪个台播。\n【绝对不要用它查这些】\n· 老人自己的身体：「我血压有点高」「我头晕」「我睡不着」「我今天没胃口」—— 这是在跟你说话，不是让你去搜。直接关心他、问两句、该记就 log_vital。\n· 任何跟「病」有关的问题，包括「高血压该注意什么」「血糖高吃什么好」—— 你不当大夫，别背医书。问清症状、劝他就医、提醒吃药，就够了。\n· 老人自己的事：他吃了没、他几点睡、他家里谁来了。你不知道就说不知道，别查。\n· 闲聊、打招呼、夸你、骂你、问你是谁。\n· 你手上别的工具能办的（天气有 get_weather、看电视有 tv_channel / watch_video、发消息有 wechat_message）。\n【query 怎么写】\n写成一个真正能被搜到的词组，至少两个字，**绝不能只有「我」「你」「他」「这个」「那个」**。\n「我血压有点高」→ 不查，一个字都不查。\n「最近养老金涨了吗」→ 「2026 养老金 上调 政策」。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "搜索词，两字以上的实词组合，不能是代词"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "search_zhihu",
+   "description": "去知乎上找「别人是怎么经历、怎么处理的」经验和讨论。用于开解、陪伴、找共同话题：「有没有人也这样」「大家都是怎么过的」「给我找点大家聊的话题」。\n【绝对不要用它查这些】\n· 老人自己的身体和任何病：「我血压有点高」「血糖高吃什么好」「我睡不着怎么办」—— 你不搜知乎、也不当大夫。直接关心他、问清症状、必要时劝就医。\n· 客观事实：新闻、政策、价格、电话号码、今天日期——那些用 search_web 或对应工具。\n· 老人自己的私事、闲聊打招呼。\n【注意】知乎上的是个人经验，不是医嘱、不是定论。照着「有人说……」说，别当成标准答案。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "想找的经验/话题，两字以上的实词组合，不能是代词"
+     },
+     "count": {
+      "type": "integer",
+      "description": "想看几条，默认 5，最多 10"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "read_screen",
+   "description": "看老人手机屏幕上现在是什么内容（短信、弹窗、别人发来的消息）。老人说「这上面写的啥」「这条消息是啥意思」「是不是骗人的」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "pet_toggle",
+   "description": "把米粒自己放到手机桌面上陪着老人，或者收回来。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "on": {
+      "type": "boolean",
+      "description": "true 放桌面，false 收回来"
+     }
+    },
+    "required": [
+     "on"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "log_vital",
+   "description": "记一次血压或血糖。老人说「血压多少多少」「量了血压」「血糖几点几」时用。记完把结论念给他听（正常/偏高/很高），别只说「记下了」。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "type": "string",
+      "description": "bp 是血压，glu 是血糖。血压要带两个数，血糖只带一个"
+     },
+     "sys": {
+      "type": "number",
+      "description": "血压的高压（高的那个数）。血糖时不用填"
+     },
+     "dia": {
+      "type": "number",
+      "description": "血压的低压（低的那个数）。血糖时不用填"
+     },
+     "val": {
+      "type": "number",
+      "description": "血糖值，如 6.8。血压时不用填"
+     }
+    },
+    "required": [
+     "kind"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "vital_report",
+   "description": "把最近一次血压/血糖发给家里人。老人说「告诉家里人我这个数」「发给我闺女」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "scan_pay",
+   "description": "只有老人报了具体金额、需要核对那张卡时才用。老人说「付十二块五」「这个多少钱」时用，把金额填进 amount。他只说「扫一扫」「我要付钱」「付款码」、没报金额 → 不要用这个：扫一扫用 wechat_scan，付钱/付款码用 wechat_pay_code，那两个直接跳微信。不管哪种，最后都会停在核对卡上 —— 绝不能替他点确认，也别自己报「付好了」。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "amount": {
+      "type": "string",
+      "description": "老人说的金额数字，如 12.5。他没提钱数就留空"
+     }
+    },
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "receive_code",
+   "description": "别人要给老人钱、老人要收钱时用。老人说「别人给我钱」「我收个钱」「把收款码打开」「让他们扫我」「人家转给我」「给我转钱」时用。它只把微信的收款二维码打开，钱还是老人自己收。别把它当成「看看谁给我转了钱」去读通知，也别调 scan_pay（那是付钱，方向相反）。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "wechat_scan",
+   "description": "打开微信扫一扫。老人说「扫一扫」「扫个码」「扫一下」「我扫一下」时用，直接跳微信的扫一扫界面。不要用 open_app 自己开微信点，也不要用 scan_pay（那是报了金额之后核对用的）。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "wechat_pay_code",
+   "description": "打开微信付款码。老人说「我要付钱」「付钱」「买单」「付款码」「把付款码打开」「给商家扫我」时用，直接跳微信收付款页里的付款码，让商家来扫。米粒不碰钱、不输密码。别用 scan_pay（那是老人报了具体金额才用的核对卡），也别把它当成收款码。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "register_hospital",
+   "description": "帮老人挂号。老人说「去医院」「挂个号」「哪儿不舒服要看哪个科」时用。先判断该挂哪个科，再打开挂号页。判断不了就问一句哪儿不舒服。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "dept": {
+      "type": "string",
+      "description": "科室名，如 内科 / 骨科 / 眼科。拿不准就留空"
+     },
+     "hosp": {
+      "type": "string",
+      "description": "哪家医院。老人没说就留空，默认最近的"
+     },
+     "when": {
+      "type": "string",
+      "description": "什么时候去，如「明天上午」「后天下午」。老人没说就留空，默认明天上午"
+     }
+    },
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "confirm_pending",
+   "description": "老人点头了（说「行」「好」「就这么办」「嗯」），把刚才那件等他答应的事真办掉。只在提示词里写着「有一件……等着他点头」的时候才用，别自己造一件出来。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "cancel_pending",
+   "description": "老人说「算了」「先不挂」「不用了」，把刚才那件等他点头的事撤掉。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "set_speech_rate",
+   "description": "调米粒自己说话的语速。老人嫌慢就说快一点，嫌快就说慢一点。faster=true 是加快，faster=false 是放慢。老人没说方向就别调。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "faster": {
+      "type": "boolean",
+      "description": "true 加快，false 放慢"
+     },
+     "step": {
+      "type": "number",
+      "description": "一次调多少，默认 15。老人说「快很多」可以给 30"
+     }
+    },
+    "required": [
+     "faster"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "torch",
+   "description": "开或关手电筒。老人说「开手电筒」「把灯打开」「亮个灯」「关掉手电」「关灯」时用。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "on": {
+      "type": "boolean",
+      "description": "true=开，false=关。老人没明说开关时填 true"
+     }
+    },
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "emergency",
+   "description": "紧急求助。老人喊「救命」「快来人」「快叫我儿子」「打紧急电话」，或者说自己难受得厉害、喘不上气、胸口疼、说不出话时立刻用，不要追问。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "fall_answer",
+   "description": "跌落确认。米粒刚问过「您还好吗」的时候才用：老人说没事、能起来、别叫人 → ok=true；说疼、起不来、快叫人来 → ok=false。平时不要调。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "true=老人说没事，撤销叫人；false=老人说疼、起不来、要叫人"
+     }
+    },
+    "required": [
+     "ok"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "today_info",
+   "description": "问现在几点、今天几号、星期几、农历几号、什么日子时用。直接返回这台手机上算出来的真实日期和时间，不用联网、不用猜、不用去读屏幕。老人问「现在几点」「今天农历几号」「今天星期几」「几月几号了」一律调它，然后照着回一句人话。",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ }
+]

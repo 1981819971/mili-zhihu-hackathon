@@ -4073,3 +4073,38 @@ html.desk6 #page-home .dhint.thinking{color:#5B4DF0}
 #page-home .dheartbar .dhval.bad{color:#E5484D}
 #page-home .dheartbar .dhunit{font-size:12.5px; color:#9A9FBA}
 #page-home .dheartbar.on{background:#fff; box-shadow:0 3px 12px rgba(27,29,46,.05)}
+
+/* ============================================================================
+   2026-12-04 · 办事等待卡（屏幕正中）
+   跳去微信/挂号/电视时，本页看不见，老人以为死机。这张卡只管三件事：
+   说清在办什么、给一个活着的呼吸点、留一个「不办了」的出口。
+   ========================================================================== */
+#miliWait{position:fixed; inset:0; z-index:9800; display:none;
+  align-items:center; justify-content:center; padding:0 30px;
+  background:rgba(33,28,20,.24)}
+#miliWait.on{display:flex}
+#miliWait .wbox{width:100%; max-width:340px; background:var(--card);
+  border-radius:28px; padding:30px 22px 22px; text-align:center;
+  box-shadow:0 18px 48px rgba(33,28,20,.22)}
+#miliWait .wdots{display:flex; gap:11px; justify-content:center;
+  align-items:center; height:16px; margin-bottom:16px}
+#miliWait .wdots i{width:13px; height:13px; border-radius:50%;
+  background:var(--accent); opacity:.3;
+  animation:miliWaitDot 1.25s ease-in-out infinite}
+#miliWait .wdots i:nth-child(2){animation-delay:.17s}
+#miliWait .wdots i:nth-child(3){animation-delay:.34s}
+@keyframes miliWaitDot{
+  0%,100%{opacity:.26; transform:translateY(0)}
+  50%{opacity:1; transform:translateY(-5px)}
+}
+@media (prefers-reduced-motion: reduce){
+  #miliWait .wdots i{animation:none; opacity:.72}
+}
+#miliWait .wbig{font-size:30px; line-height:1.28; font-weight:700;
+  color:var(--ink); letter-spacing:.5px}
+#miliWait .wsub{margin-top:10px; font-size:19px; line-height:1.45;
+  color:var(--ink-3); min-height:28px}
+#miliWait .wstop{margin-top:20px; width:100%; height:var(--tap); border:none;
+  background:var(--btn-2); color:var(--btn-2-ink); border-radius:var(--r-pill);
+  font-size:20px; font-weight:700; font-family:inherit}
+#miliWait .wstop:active{transform:scale(.98)}

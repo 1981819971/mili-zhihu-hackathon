@@ -139,6 +139,27 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         INST = this;
 
+        /* ================= 调试门（2026-12-04） =================
+           adb shell am broadcast -a com.mili.DEBUG_ASK --es text "..."
+           把一句话直接喂进语音链路（与原生识别回调 __onSpeech 同一条路），
+           真机测试不用真说话。只收 shell 发的广播，老人侧无感知。 */
+        try {
+            android.content.BroadcastReceiver dbg = new android.content.BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) {
+                    String t = i == null ? null : i.getStringExtra("text");
+                    if (t == null || t.length() == 0) return;
+                    /* 连读开着走识别回调（同语音）；否则走 MILI.ask（KWS 唤醒同款入口，
+                       它自己会把通话拉起来）。__onSpeech 在 stopCv 后是哑的，别再走。 */
+                    MainActivity.runJs("try{if(window.__cvOn){window.__onSpeech("
+                            + JSONObject.quote(t) + ",true)}else{window.MILI.ask(" + JSONObject.quote(t) + ")}}"
+                            + "catch(e){try{window.MILI.ask(" + JSONObject.quote(t) + ")}catch(e2){}}");
+                }
+            };
+            android.content.IntentFilter df = new android.content.IntentFilter("com.mili.DEBUG_ASK");
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(dbg, df, Context.RECEIVER_EXPORTED);
+            else registerReceiver(dbg, df);
+        } catch (Throwable ignored) {}
+
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         /* ================= 真全屏 =================
@@ -548,8 +569,7 @@ public class MainActivity extends Activity {
                     startActivity(Intent.createChooser(i, "选默认桌面"));
                 }
             } else if ("acc".equals(k)) {
-                startActivity(new Intent("android.settings.ACCESSIBILITY_SETTINGS")
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                VendorAdapter.openAccessibility(MainActivity.this);
             } else if ("notif".equals(k)) {
                 startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -775,8 +795,7 @@ public class MainActivity extends Activity {
                         .setMessage(sb.toString())
                         .setPositiveButton("去打开", (d, w2) -> {
                             if (!st.optBoolean("acc")) {
-                                try { startActivity(new Intent("android.settings.ACCESSIBILITY_SETTINGS")
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+                                try { VendorAdapter.openAccessibility(MainActivity.this); } catch (Exception ignored) {}
                             } else if (!st.optBoolean("notif")) {
                                 try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
@@ -2255,10 +2274,23 @@ public class MainActivity extends Activity {
         /* 真跳系统设置，不是假开关 */
         @JavascriptInterface
         public void openAccessibility() {
+            /* 2026-12-01 跨厂商改造：走 VendorAdapter 两层降级（12+ 先试直达服务开关页，
+               失败/不识别 extra 退回主页）。文案也换成 VendorAdapter.accGuideText()
+               运行时生成——前端不再写死「找米粒」。 */
+            VendorAdapter.openAccessibility(MainActivity.this);
+        }
+
+        /** 给前端引导话术用：厂商名 + 无障碍引导文案（运行时拼装，别写死）。 */
+        @JavascriptInterface
+        public String vendorInfo() {
             try {
-                startActivity(new Intent("android.settings.ACCESSIBILITY_SETTINGS")
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } catch (Exception e) {}
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("vendor", VendorAdapter.vendorName());
+                o.put("accText", VendorAdapter.accGuideText());
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
         }
 
         /** 固化老人状态：写私有 SP + 公共 Downloads（清数据不删）。 */
@@ -2754,7 +2786,9 @@ public class MainActivity extends Activity {
                             "com.tencent.mm", "com.tencent.mm.ui.LauncherUI"));
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                     startActivity(i);
-                } catch (Exception e) { return; }
+                } catch (Exception e) {
+                    android.util.Log.e("MiliWx", "拉起微信失败", e); return;
+                }
 
                 /* 用 getRealSize() 的物理分辨率缩放，不用 DisplayMetrics.heightPixels：
                    后者少了状态栏那截，屏幕下半部（二维码收款在 y=1750）会被点偏。 */
@@ -2766,21 +2800,32 @@ public class MainActivity extends Activity {
                 final int[] WALLET = {(int) ( 860 * KX), (int) (802  * KY)};
                 final int[] COLLECT= {(int) ( 540 * KX), (int) (1750 * KY)};
 
-                ui.postDelayed(new Runnable() { @Override public void run() {
-                    MiliAccessibilityService.tapAbs(PLUS[0], PLUS[1]);   // 右上角 +
-                }}, 900);
-                ui.postDelayed(new Runnable() { @Override public void run() {
-                    if ("scan".equals(kind)) MiliAccessibilityService.tapAbs(SCAN[0], SCAN[1]);
-                    else MiliAccessibilityService.tapAbs(WALLET[0], WALLET[1]); // 收付款 / 付款码
-                }}, 1550);
-                if ("receive".equals(kind)) {
-                    /* 支付页 FLAG_SECURE + 首次加载慢，11-09 首版 2750ms 点早了，
-                       落到了网页错误页 MMWebViewUI。放宽到 3600ms。 */
-                    ui.postDelayed(new Runnable() { @Override public void run() {
-                        MiliAccessibilityService.tapAbs(COLLECT[0], COLLECT[1]); // 二维码收款
-                    }}, 3600);
-                }
+                /* 2026-12-04 重写等待逻辑：以前固定 900/1550ms，微信冷启动慢就点空。
+                   现在后台线程轮询无障碍根窗口，等 com.tencent.mm 真就绪再点，
+                   每一步都打日志（tapAbs 返回 {"ok":true/false}，不再哑火）。 */
+                new Thread(new Runnable() { @Override public void run() {
+                    boolean ready = MiliAccessibilityService.waitForPkg("com.tencent.mm", 8000);
+                    android.util.Log.i("MiliWx", "微信就绪=" + ready);
+                    if (!ready) return;
+                    sleepMs(300);
+                    String r1 = MiliAccessibilityService.tapAbs(PLUS[0], PLUS[1]);
+                    android.util.Log.i("MiliWx", "点+ -> " + r1);
+                    sleepMs(900);
+                    String r2 = "scan".equals(kind)
+                            ? MiliAccessibilityService.tapAbs(SCAN[0], SCAN[1])
+                            : MiliAccessibilityService.tapAbs(WALLET[0], WALLET[1]);
+                    android.util.Log.i("MiliWx", "点菜单项(" + kind + ") -> " + r2);
+                    if ("receive".equals(kind)) {
+                        sleepMs(2600);
+                        String r3 = MiliAccessibilityService.tapAbs(COLLECT[0], COLLECT[1]);
+                        android.util.Log.i("MiliWx", "点收款码 -> " + r3);
+                    }
+                }}, "wx-flow").start();
             }});
+        }
+
+        private static void sleepMs(long ms) {
+            try { Thread.sleep(ms); } catch (InterruptedException ignored) {}
         }
 
         @JavascriptInterface

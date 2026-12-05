@@ -2125,20 +2125,42 @@
   function names() { return Object.keys(T); }
 
   /* 执行一个工具调用。永远 resolve，永远不抛 —— loop 不能因为一个工具挂了就崩 */
+  /* 2026-12-04：老人看得见的等待反馈。
+     米粒一跳去微信/挂号/电视，本页就看不见了；没有这张卡，老人以为死机。
+     纯本地、不碰手机界面的问答类不弹（查日期、记事情、列待办），否则问句话也跳卡，烦。 */
+  var WAIT_SKIP = {
+    today_info: 1, remember: 1, recall: 1, add_task: 1, list_tasks: 1, finish_task: 1,
+    set_alarm: 1, set_speech_rate: 1, volume: 1, set_brightness: 1, fall_answer: 1,
+    confirm_pending: 1, cancel_pending: 1, log_vital: 1, pet_toggle: 1,
+  };
+  function waitStart(name, args) {
+    try {
+      if (WAIT_SKIP[name]) return;
+      if (window.MILI_WAIT) window.MILI_WAIT.start(name, args);
+    } catch (e) {}
+  }
+  function waitEnd() {
+    try { if (window.MILI_WAIT) window.MILI_WAIT.end(); } catch (e) {}
+  }
+
   function exec(name, args, E) {
-    if (E && E.isActive && !E.isActive()) return Promise.resolve({ ok: false, cancelled: true, detail: '这轮已结束。' });
+    waitStart(name, args);
+    if (E && E.isActive && !E.isActive()) { waitEnd(); return Promise.resolve({ ok: false, cancelled: true, detail: '这轮已结束。' }); }
     const t = T[name];
     if (!t) {
+      waitEnd();
       return Promise.resolve({ ok: false, detail: '没有「' + name + '」这个本事。' });
     }
     let r;
     try {
       r = t.run(args || {}, E || {});
     } catch (e) {
+      waitEnd();
       if (E && E.isActive && !E.isActive()) return Promise.resolve({ ok: false, cancelled: true, detail: '这轮已结束。' });
       return Promise.resolve({ ok: false, detail: '这个动作出错了：' + ((e && e.message) || '不知道啥原因') });
     }
     return Promise.resolve(r).then(function (v) {
+      waitEnd();
       if (E && E.isActive && !E.isActive()) return { ok: false, cancelled: true, detail: '这轮已结束。' };
       if (!v || typeof v !== 'object') {
         return { ok: false, detail: '这个动作没给结果。' };
@@ -2147,6 +2169,7 @@
       if (!v.detail) v.detail = v.ok ? '办好了' : '没办成';
       return v;
     }).catch(function (e) {
+      waitEnd();
       if (E && E.isActive && !E.isActive()) return { ok: false, cancelled: true, detail: '这轮已结束。' };
       return { ok: false, detail: '这个动作出错了。' };
     });

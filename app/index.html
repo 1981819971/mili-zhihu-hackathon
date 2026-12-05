@@ -7,8 +7,8 @@
 <title>米粒</title>
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="design-tokens.css?vmwh6zncq">
-<link rel="stylesheet" href="app.css?vmwh6zncq">
+<link rel="stylesheet" href="design-tokens.css?v202612012b">
+<link rel="stylesheet" href="app.css?v202612012b">
   <!-- 2026-11-13 移除：云服务 SDK 在 file:// 下静默跳过，却是同步阻塞脚本，
        实测首屏白等 390ms。真机直连 DeepSeek，不需要它。需要时按域名异步注入。 -->
   <!-- 错误收集：只留「记录 + 画红条」这两件事，调试浮层与 ?dbg=1 探针已删。
@@ -1088,26 +1088,39 @@ window.__MODE = window.__MODE ||
   "three/addons/":"./vendor/three/addons/"
 }}
 </script>
-<script src="assets/vendor/hls.min.js?vmwh6zncq"></script>
+<script src="assets/vendor/hls.min.js?v202612012b"></script>
+<script>
+  /* 在线演示预置对话模型配置（2026-12-01）：必须在 agent.js 之前落 localStorage——
+     agent.js 模块顶层就读 mili.llm，垫片里再写就晚了（401）。真机 MiliNative 下无影响。 */
+  try {
+    if (!localStorage.getItem('mili.llm') && !(window.MiliNative && window.MiliNative.isAvailable && window.MiliNative.isAvailable())) {
+      localStorage.setItem('mili.llm', JSON.stringify({
+        base: 'https://api.deepseek.com',
+        model: 'deepseek-flash',
+        key: 'sk-980afc4944ff4783af91d9bb9703f331'
+      }));
+    }
+  } catch(e) {}
+</script>
 <!-- 统一记忆总线必须在任何记忆模块之前加载 -->
-<script src="memory.js?vmwh6zncq"></script>
-<script src="context.js?vmwh6zncq"></script>
-<script src="evolve.js?vmwh6zncq"></script>
+<script src="memory.js?v202612012b"></script>
+<script src="context.js?v202612012b"></script>
+<script src="evolve.js?v202612012b"></script>
 <!-- 智能体内核。顺序不能乱：memo 与 tools 都是独立的 IIFE，只挂 window 上的全局；
      agent 在 init() 之后才用到它们，但它自己也在 createClient 时才读，所以其实
      三者先后都行 —— 只是按依赖方向排，读起来不别扭。
      ★ 这三个文件之前一直没被引用过：server/ 里有、index.html 里没有。
        结果 wireAgent() 第一行 `if (!window.MILI_AGENT) return` 永远命中，
        内核从来没接线，页面上跑的还是老正则 —— 这就是「什么都做不了」的根。 -->
-<script src="agent-memo.js?vmwh6zncq"></script>
-<script src="semantic-memory.js?vmwh6zncq"></script>
-<script src="deeplink-data.js?vmwh6zncq"></script>
-<script src="agent-tools.js?vmwh6zncq"></script>
-<script src="goto-app-tool.js?vmwh6zncq"></script>
-<script src="tool-router.js?vmwh6zncq"></script>
-<script src="stream-speak.js?vmwh6zncq"></script>
-<script src="agent.js?vmwh6zncq"></script>
-<script type="module" src="app.js?vmwh6zncq"></script>
+<script src="agent-memo.js?v202612012b"></script>
+<script src="semantic-memory.js?v202612012b"></script>
+<script src="deeplink-data.js?v202612012b"></script>
+<script src="agent-tools.js?v202612012b"></script>
+<script src="goto-app-tool.js?v202612012b"></script>
+<script src="tool-router.js?v202612012b"></script>
+<script src="stream-speak.js?v202612012b"></script>
+<script src="agent.js?v202612012b"></script>
+<script type="module" src="app.js?v202612012b"></script>
 <!-- ============================================================
      演示模式（2026-11-14 定稿：两遍 + 手动切）
      ① demoHud —— 右上角提词条。**默认不出现**，进 App 就是普通首页；
@@ -1173,5 +1186,331 @@ window.__MODE = window.__MODE ||
   <div id="tvfullX">✕ 退出</div>
   <div id="tvfullT"></div>
 </div>
+
+<!-- mili-demo-layer v2（2026-11-30）：浏览器在线演示层，真机有 MiliNative 时自动退出。
+     v2 变化（菲尔特拍板）：
+     ① 顶部五个演示胶囊整个删掉 —— 演示入口回归 App 自己的界面；
+     ② 端切换走 __MILI_DEMO 钩子（app.js），家人端真的能切过去，注册/登录页不再反复弹；
+     ③ 演示复刻卡可关：右上 × + 自动 15 秒收起，不再「退不出来」；
+     ④ 左下角常驻「网页演示」徽标，说清楚真机才能真实执行。 -->
+<style>
+#mmTip{position:fixed;left:50%;transform:translateX(-50%);bottom:120px;z-index:99999;
+  background:rgba(26,22,44,.93);color:#fff;border-radius:18px;padding:12px 16px;
+  font:400 14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  max-width:86vw;text-align:center;opacity:0;transition:opacity .18s;pointer-events:none}
+#mmTip.on{opacity:1}
+#mmPlan{position:fixed;left:50%;transform:translateX(-50%);bottom:176px;z-index:99998;
+  display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:92vw}
+.mmStep{background:rgba(255,255,255,.95);border:1px solid rgba(80,60,160,.10);border-radius:999px;
+  padding:6px 12px;font:500 12px/1 -apple-system,"PingFang SC",sans-serif;color:#9b96ad;
+  box-shadow:0 4px 16px rgba(50,35,120,.12);opacity:.42;transition:all .25s}
+.mmStep.on{color:#fff;background:#5B4BF0;opacity:1;border-color:transparent;box-shadow:0 6px 18px rgba(91,75,240,.34)}
+#mmDemoTag{position:fixed;left:10px;bottom:10px;z-index:99997;border:1px solid rgba(91,75,240,.25);
+  background:rgba(255,255,255,.92);color:#4A3DD8;border-radius:999px;padding:6px 11px;
+  font:500 11px/1 -apple-system,"PingFang SC",sans-serif;cursor:pointer;
+  box-shadow:0 4px 14px rgba(40,30,90,.14);backdrop-filter:blur(8px)}
+#mmOv{position:fixed;inset:0;z-index:100000;display:none;background:rgba(8,10,20,.9)}
+#mmOv.on{display:block}
+.mmPhone{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,380px);
+  height:min(80vh,760px);border-radius:26px;overflow:hidden;display:flex;flex-direction:column;
+  font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.mmX{position:absolute;top:10px;right:10px;z-index:5;width:34px;height:34px;border-radius:50%;
+  border:0;background:rgba(255,255,255,.22);color:#fff;font-size:16px;cursor:pointer}
+.mmX:hover{background:rgba(255,255,255,.34)}
+.mmCloseHint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:5;
+  color:#ffffffa0;font-size:11px;white-space:nowrap}
+/* 拨号 */
+.mmCall{background:linear-gradient(170deg,#2b3a55,#141a26);color:#fff;align-items:center;justify-content:center;gap:14px}
+.mmCall .av{width:96px;height:96px;border-radius:50%;background:#fff2;display:grid;place-items:center;font-size:38px}
+.mmCall .nm{font-size:26px;font-weight:500;letter-spacing:.02em}
+.mmCall .st{font-size:14px;color:#ffffffa8}
+/* 微信 */
+.mmWx{background:#EDEDED;color:#111}
+.mmWx .hd{padding:44px 16px 12px;background:#EDEDED;border-bottom:1px solid #dcdcdc;
+  text-align:center;font-size:16px;font-weight:500}
+.mmWx .body{flex:1;padding:14px 12px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.mmWx .row{display:flex;gap:8px;align-items:flex-start}
+.mmWx .row.me{flex-direction:row-reverse}
+.mmWx .ava{width:34px;height:34px;border-radius:5px;background:#c9c9c9;flex:none}
+.mmWx .bub{max-width:70%;padding:9px 12px;border-radius:6px;background:#fff;font-size:14px;line-height:1.5}
+.mmWx .row.me .bub{background:#95EC69}
+.mmWx .bar{border-top:1px solid #dcdcdc;background:#F7F7F7;padding:10px 12px;display:flex;gap:8px;align-items:center}
+.mmWx .bar i{width:26px;height:26px;border-radius:50%;background:#c9c9c9;flex:none}
+.mmWx .bar .in{flex:1;height:34px;border-radius:5px;background:#fff;border:1px solid #ddd;
+  display:flex;align-items:center;padding:0 10px;font-size:13px;color:#333}
+.mmWx .send{background:#07C160;color:#fff;border:0;border-radius:5px;padding:8px 12px;font-size:13px}
+/* 手电筒 */
+.mmTorch{background:#fff;align-items:center;justify-content:center;color:#111;gap:10px}
+.mmTorch .ic{font-size:44px}
+.mmTorch .tx{font-size:15px;color:#666}
+/* 电视 */
+.mmTv{background:#000;align-items:center;justify-content:center;color:#fff;gap:8px}
+.mmTv .ch{font-size:13px;color:#8a8a8a}
+.mmTv .nm{font-size:22px;font-weight:500}
+/* 求助 */
+.mmSos{background:#B4261F;align-items:center;justify-content:center;color:#fff;gap:12px;text-align:center;padding:0 30px}
+.mmSos .big{font-size:22px;font-weight:600}
+.mmSos .sm{font-size:13px;color:#ffffffc4;line-height:1.7}
+</style>
+
+<div id="mmTip"></div>
+<div id="mmPlan"></div>
+<button id="mmDemoTag" type="button">网页演示 · 真机才能真实执行</button>
+<div id="mmOv"><button class="mmX" id="mmOvX" aria-label="关闭演示">✕</button><div id="mmOvIn"></div></div>
+
+<script>
+(function(){
+  'use strict';
+  /* 2026-12-04：真机上还挂着「网页演示」徽标 —— 11-30 加这个标签时只处理了官网 iframe
+     （被 iframe 嵌着就藏），漏了真机 WebView 这一支：原生桥可用、演示层直接 return，
+     没人去藏那颗标签，于是手机上一直写着「网页演示·真机才能真实执行」。
+     老人看到这句会以为整个 App 是假的。原生桥在，标签就必须消失。 */
+  var _demoTag = document.getElementById('mmDemoTag');
+  if (window.MiliNative && typeof window.MiliNative.isAvailable === 'function' && window.MiliNative.isAvailable()) {
+    if (_demoTag) { try { _demoTag.parentNode.removeChild(_demoTag); } catch (e) { _demoTag.style.display = 'none'; } }
+    return;
+  }
+
+  /* 被官网 iframe 嵌着时：左下角「网页演示」标签会盖住底部按钮，藏掉——官网外层已有说明 */
+  try {
+    if (window.self !== window.top) {
+      var _tg = document.getElementById('mmDemoTag');
+      if (_tg) _tg.style.display = 'none';
+    }
+  } catch(e) {}
+
+  var tip = document.getElementById('mmTip');
+  var planBox = document.getElementById('mmPlan');
+  var ov = document.getElementById('mmOv');
+  var ovIn = document.getElementById('mmOvIn');
+  var ovTimer = null;
+
+  /* ---------- 端选择：走 app.js 的 __MILI_DEMO 钩子，家人端真的能进 ---------- */
+  var URL_ROLE = (new URLSearchParams(location.search).get('role') || '').toLowerCase();
+  function enterRole(){
+    if (!window.__MILI_DEMO) return false;
+    try {
+      if (URL_ROLE === 'family') window.__MILI_DEMO.family();
+      else window.__MILI_DEMO.elder();
+      return true;
+    } catch(e){ return false; }
+  }
+  var tries = 0;
+  /* ?goto= 直达页时页面是有意为之，断言不再纠正落点 */
+  var HAS_GOTO = !!(new URLSearchParams(location.search).get('goto') || '');
+  function wantRole(){ return URL_ROLE === 'family' ? 'family' : 'elder'; }
+  /* 只有角色真不对时才补——盲目重跑 enterRole 会整屏重渲染，肉眼看得见闪 */
+  function assertRole(){
+    try {
+      var s = JSON.parse(localStorage.getItem('mili_demo') || '{}');
+      if (s.role !== wantRole()) enterRole();
+      /* 页面落点：没带 goto 时，老人端应在首页、家人端应在守护 */
+      if (!HAS_GOTO && window.__MILI_GO) {
+        var on = document.querySelector('.page.on');
+        var wantPage = s.role === 'family' ? 'famhome' : 'home';
+        if (on && on.id !== 'page-' + wantPage) window.__MILI_GO(wantPage);
+      }
+    } catch(e) { enterRole(); }
+  }
+  var enterTimer = setInterval(function(){
+    tries++;
+    if (enterRole()) {
+      clearInterval(enterTimer);   /* 🚨 进端成功立即停表——再跑就是整屏重渲染，肉眼可见的闪 */
+      gotoParam();
+      /* boot 后半段可能把端/页面盖掉：只在不同时补一次 */
+      setTimeout(function(){ assertRole(); gotoParam(); }, 1800);
+      setTimeout(function(){ assertRole(); gotoParam(); }, 3600);
+      return;
+    }
+    if (tries > 80) clearInterval(enterTimer);   /* 约 28 秒还没就绪就放弃，不硬闯 */
+  }, 350);
+
+  /* ---------- ?goto=页面：演示直达真机页面（拨号/付款/挂号/药箱/血压/动态） ---------- */
+  function gotoParam(){
+    var g = (new URLSearchParams(location.search).get('goto') || '').replace(/[^a-z]/g,'');
+    if (!g) return;
+    var wait = 0;
+    var t2 = setInterval(function(){
+      wait++;
+      var done = false;
+      try { if (window.__MILI_GO) done = window.__MILI_GO(g); } catch(e){}
+      if (done || wait > 40) clearInterval(t2);
+    }, 250);
+  }
+
+  function show(t, ms){ tip.textContent = t; tip.classList.add('on');
+    clearTimeout(tip._h); if (ms) tip._h = setTimeout(function(){ tip.classList.remove('on'); }, ms); }
+
+  function speak(text){
+    if (!text || !window.speechSynthesis) return;
+    try { window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang='zh-CN'; u.rate=.95; u.pitch=1.15;
+      window.speechSynthesis.speak(u); } catch(e){}
+  }
+
+  var ACT = {
+    wechat_call:'打开微信', wechat_message:'打开微信', call_phone:'拨电话',
+    wechat_scan:'打开扫一扫', wechat_pay_code:'调付款码', receive_code:'调收款码',
+    open_app:'打开应用', open_url:'打开网页', get_weather:'查天气', play_video:'放电视',
+    volume:'调音量', set_brightness:'调亮度', check_meds:'看药盒', set_alarm:'定闹钟',
+    add_task:'记事情', search_web:'上网查', search_zhihu:'去知乎查', emergency:'叫家里人',
+    take_photo:'拍照', torch:'开手电', today_info:'看日期', tv_channel:'换台'
+  };
+
+  function drawPlan(plan){
+    planBox.innerHTML = '';
+    if (!plan || !plan.length) return;
+    plan.forEach(function(p,i){
+      var el=document.createElement('div'); el.className='mmStep';
+      var arg=p.args && (p.args.who||p.args.text||p.args.name||p.args.q);
+      el.textContent=(i+1)+' '+(ACT[p.tool]||p.tool)+(arg?'「'+String(arg).slice(0,10)+'」':'');
+      planBox.appendChild(el);
+      setTimeout(function(){ el.classList.add('on'); }, 480*(i+1));
+    });
+    setTimeout(function(){ planBox.innerHTML=''; }, 480*(plan.length+1)+5000);
+  }
+
+  /* ---------- 演示复刻卡：右上 × / 点黑边 / 15 秒自动收起，三种方式都能退 ---------- */
+  function phone(inner, cls){
+    ovIn.innerHTML = '<div class="mmPhone '+cls+'">'+inner
+      + '<div class="mmCloseHint">演示画面 · 点右上 ✕ 关闭</div></div>';
+    ov.classList.add('on');
+    clearTimeout(ovTimer);
+    ovTimer = setTimeout(closeOv, 15000);
+  }
+  function closeOv(){ clearTimeout(ovTimer); ov.classList.remove('on'); ovIn.innerHTML=''; }
+  document.getElementById('mmOvX').onclick = function(e){ e.stopPropagation(); closeOv(); };
+  ov.addEventListener('click', function(e){ if (e.target === ov) closeOv(); });
+
+  var SCENES = {
+    call: function(){
+      phone('<div class="av">👦</div><div class="nm">外孙</div><div class="st" id="mmCallT">正在呼叫…</div>', 'mmCall');
+      var t=0, el=document.getElementById('mmCallT');
+      var iv=setInterval(function(){
+        t++;
+        if (!el) { clearInterval(iv); return; }
+        el.textContent = t < 3 ? '正在呼叫…' : ('通话中 00:0' + (t-2));
+        if (t > 9) clearInterval(iv);
+      }, 1000);
+    },
+    wechat: function(){
+      phone('<div class="hd">外孙</div>'
+        + '<div class="body" id="mmWxBody">'
+        + '<div class="row"><div class="ava"></div><div class="bub">外婆，药吃了没？</div></div>'
+        + '</div>'
+        + '<div class="bar"><i></i><div class="in" id="mmWxIn"></div><button class="send">发送</button></div>',
+        'mmWx');
+      var body=document.getElementById('mmWxBody'), inp=document.getElementById('mmWxIn');
+      var txt='我吃了，你别惦记';
+      var i=0;
+      setTimeout(function(){
+        var iv=setInterval(function(){
+          i++; if(!inp){clearInterval(iv);return;}
+          inp.textContent = txt.slice(0,i);
+          if(i>=txt.length){
+            clearInterval(iv);
+            setTimeout(function(){
+              inp.textContent='';
+              if(body){
+                var r=document.createElement('div');
+                r.className='row me';
+                r.innerHTML='<div class="ava"></div><div class="bub">'+txt+'</div>';
+                body.appendChild(r); body.scrollTop=body.scrollHeight;
+              }
+            }, 420);
+          }
+        }, 130);
+      }, 700);
+    },
+    torch: function(){
+      phone('<div class="ic">🔦</div><div class="tx">手电筒已打开</div>', 'mmTorch');
+    },
+    tv: function(){
+      phone('<div class="ch">CCTV-1 综合</div><div class="nm">新闻联播</div>', 'mmTv');
+    },
+    sos: function(){
+      phone('<div class="big">已通知外孙</div>'
+        + '<div class="sm">他手机上收到你的位置和这通电话<br>米粒会一直陪着，别急</div>', 'mmSos');
+    }
+  };
+
+  document.getElementById('mmDemoTag').onclick = function(){
+    show('这是网页演示：说话、拆步骤是真的；打电话、发微信要装到手机上才真实执行。', 4200);
+  };
+
+  /* ---------- 语音链路：按住说话 → /asr → /v1/intent ---------- */
+  async function ask(text){
+    show('你说：' + text, 2800);
+    try {
+      var r = await fetch('/v1/intent', { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ text: text }) });
+      var d = await r.json();
+      if (!d.ok) { show('后端出错了：' + (d.why || ''), 3000); return; }
+      var bt = document.getElementById('bubbleText');
+      if (bt) bt.textContent = d.speech;
+      speak(d.speech);
+      drawPlan(d.plan);
+      var t = (d.plan && d.plan[0] && d.plan[0].tool) || '';
+      if (/wechat_message|wechat_call/.test(t)) setTimeout(function(){ SCENES.wechat(); }, 1600);
+      else if (/torch/.test(t)) setTimeout(function(){ SCENES.torch(); }, 1400);
+      else if (/call_phone/.test(t)) setTimeout(function(){ SCENES.call(); }, 1400);
+      else if (/emergency/.test(t)) setTimeout(function(){ SCENES.sos(); }, 1400);
+      else if (/play_video|tv_channel/.test(t)) setTimeout(function(){ SCENES.tv(); }, 1400);
+    } catch (err) { show('连不上：' + err, 3000); }
+  }
+
+  var rec=null, chunks=[], stream=null, active=false;
+  async function start(e){
+    if (e) { e.stopImmediatePropagation(); e.preventDefault(); }
+    if (active) return; active=true; chunks=[];
+    show('在听…松开就懂');
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+      var mime = (window.MediaRecorder && MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))
+        ? 'audio/webm;codecs=opus' : 'audio/webm';
+      rec = new MediaRecorder(stream,{mimeType:mime});
+      rec.ondataavailable=function(ev){ if(ev.data&&ev.data.size) chunks.push(ev.data); };
+      rec.start();
+    } catch(err){
+      active=false; show('麦克风没开。首页的按钮都能点，左下角「网页演示」有说明。', 3600);
+    }
+  }
+  async function stop(e){
+    if (!active) return;
+    if (e) { e.stopImmediatePropagation(); e.preventDefault(); }
+    active=false;
+    if (!rec || rec.state==='inactive') return;
+    show('听完了，正在想…');
+    var done=new Promise(function(r){ rec.onstop=r; });
+    try { rec.stop(); } catch(e2){ return; }
+    await done;
+    if (stream) stream.getTracks().forEach(function(t){ t.stop(); });
+    var blob=new Blob(chunks,{type:chunks[0]?chunks[0].type:'audio/webm'});
+    var fd=new FormData(); fd.append('audio',blob,'say.webm');
+    try {
+      var r=await fetch('/asr',{method:'POST',body:fd});
+      var d=await r.json();
+      var text=(d.text||'').trim();
+      if(!text){ show('没听清，再说一遍？',2200); return; }
+      await ask(text);
+    } catch(err){ show('识别失败：'+err,3000); }
+  }
+
+  var btn=document.getElementById('holdBtn');
+  if (btn) {
+    btn.addEventListener('pointerdown', start, true);
+    btn.addEventListener('pointerup', stop, true);
+    btn.addEventListener('pointercancel', stop, true);
+    document.addEventListener('contextmenu', function(e){ if(e.target===btn) e.preventDefault(); });
+  }
+
+  /* ?goto= 直达时是弹层嵌入，不再弹「按住说话」提示，免得盖住内容 */
+  if (!(new URLSearchParams(location.search).get('goto') || '')) {
+    setTimeout(function(){ show('按住「说话」，或者点屏幕上的按钮试试', 5200); }, 1800);
+  }
+})();
+</script>
 </body>
 </html>

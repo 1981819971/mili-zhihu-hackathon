@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>米粒 · 点一下就试</title>
+<style>
+  :root{
+    --paper:#FBF8F2; --ink:#22201C; --ink2:#5C574E; --ink3:#8C8579;
+    --line:#E4DDD0; --accent:#C8741F; --ok:#2E7D5B; --warn:#B4432E;
+    --card:#FFFFFF;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:960px;margin:0 auto;padding:28px 20px 72px}
+  header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  h1{font-size:20px;font-weight:600;margin:0;letter-spacing:.3px}
+  .tag{font-size:12px;color:var(--ink3);border:1px solid var(--line);border-radius:999px;
+    padding:2px 9px;background:#fff}
+  .lede{color:var(--ink2);font-size:14px;margin:8px 0 22px;max-width:640px}
+  .lede b{color:var(--ink);font-weight:600}
+
+  .ask{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .row{display:flex;gap:8px}
+  input[type=text]{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;
+    padding:12px 14px;font-size:15px;background:#fff;color:var(--ink);outline:none}
+  input[type=text]:focus{border-color:var(--accent)}
+  button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid transparent;
+    padding:12px 18px;background:var(--ink);color:#fff;font-size:15px;white-space:nowrap}
+  button:disabled{opacity:.45;cursor:default}
+  .presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .chip{font-size:13px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);
+    background:#fff;color:var(--ink2);cursor:pointer}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  @media (max-width:760px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;min-height:190px}
+  .panel h2{font-size:12px;font-weight:600;color:var(--ink3);letter-spacing:1.4px;
+    margin:0 0 12px;text-transform:uppercase}
+  .say{font-size:22px;line-height:1.45;font-weight:500;min-height:64px}
+  .say.empty{color:var(--ink3);font-size:15px;font-weight:400}
+
+  .step{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line);opacity:.35;
+    transition:opacity .35s ease}
+  .step:last-child{border-bottom:0}
+  .step.on{opacity:1}
+  .idx{width:22px;height:22px;flex:none;border-radius:50%;background:#F1EBDF;color:var(--ink2);
+    font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+  .step.on .idx{background:var(--ink);color:#fff}
+  .sname{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;font-weight:600}
+  .sargs{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--ink3);
+    word-break:break-all;margin-top:2px}
+  .sstate{font-size:11px;color:var(--ink3);margin-left:6px}
+  .step.on .sstate{color:var(--ok)}
+
+  .meta{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;font-size:12px;color:var(--ink3)}
+  .meta b{color:var(--ink2);font-weight:500}
+  .note{margin-top:16px;font-size:12.5px;color:var(--ink3);border-left:2px solid var(--line);
+    padding-left:12px;line-height:1.75}
+  .err{color:var(--warn);font-size:13px;margin-top:10px}
+  .foot{margin-top:36px;padding-top:18px;border-top:1px solid var(--line);
+    font-size:12.5px;color:var(--ink3);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  a{color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>米粒 · 点一下就试</h1>
+    <span class="tag">意图 API 沙箱</span>
+  </header>
+  <p class="lede">说一句话，看米粒把它拆成<b>哪几步</b>、调<b>哪个能力</b>、参数是什么。这里跑的是真实模型和真实工具表，执行走沙箱——<b>真机上这几步会真的点下去</b>。</p>
+
+  <div class="ask">
+    <div class="row">
+      <input id="q" type="text" placeholder="比如：给女儿打个视频" autocomplete="off" />
+      <button id="go">拆给我看</button>
+    </div>
+    <div class="presets" id="presets"></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>米粒会说这句话</h2>
+      <div class="say empty" id="say">还没说话</div>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="panel">
+      <h2>它准备做这几步</h2>
+      <div id="steps"><div class="say empty">等一句话</div></div>
+      <div class="err" id="err"></div>
+    </div>
+  </div>
+
+  <div class="note">
+    沙箱只做计划与推演，不触碰任何真实账号。真机模式下，每一步都是<b>无障碍节点树操作</b>——
+    按控件 ID 点击，不靠坐标，所以换机型也不会点歪。
+  </div>
+
+  <div class="foot">
+    <span>米粒 · 个人参赛 · 队名暗影刺客</span>
+    <span><a href="/">回官网</a></span>
+  </div>
+</div>
+
+<script>
+const PRESETS = [
+  "给女儿打个视频",
+  "看看今天气温多少度",
+  "我头晕",
+  "扫个码付钱",
+  "提醒我八点半吃降压药",
+  "打开抖音搜广场舞"
+];
+
+const q = document.getElementById('q');
+const go = document.getElementById('go');
+const say = document.getElementById('say');
+const steps = document.getElementById('steps');
+const meta = document.getElementById('meta');
+const err = document.getElementById('err');
+const box = document.getElementById('presets');
+
+PRESETS.forEach(t => {
+  const b = document.createElement('div');
+  b.className = 'chip';
+  b.textContent = t;
+  b.onclick = () => { q.value = t; run(); };
+  box.appendChild(b);
+});
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+async function run() {
+  const text = (q.value || '').trim();
+  if (!text) return;
+  go.disabled = true;
+  err.textContent = '';
+  say.className = 'say empty';
+  say.textContent = '米粒在想…';
+  steps.innerHTML = '';
+  meta.innerHTML = '';
+  try {
+    const r = await fetch('/v1/intent', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text})
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      say.textContent = '没跑通';
+      err.textContent = '错误：' + (d.why || r.status) + (d.detail ? ' — ' + d.detail : '');
+      return;
+    }
+    say.className = 'say';
+    say.textContent = d.speech;
+    meta.innerHTML = '<span>耗时 <b>' + d.latency_ms + ' ms</b></span>'
+      + '<span>工具 <b>' + (d.plan || []).length + '</b> 个</span>'
+      + '<span>run <b>' + esc(d.run_id) + '</b></span>';
+
+    if (!d.plan || !d.plan.length) {
+      steps.innerHTML = '<div class="say empty">这句话不需要动手，只需回答。</div>';
+      return;
+    }
+    steps.innerHTML = d.plan.map((p, i) =>
+      '<div class="step" id="s' + i + '"><div class="idx">' + (i + 1) + '</div><div>'
+      + '<div><span class="sname">' + esc(p.tool) + '</span><span class="sstate">待执行</span></div>'
+      + '<div class="sargs">' + esc(JSON.stringify(p.args)) + '</div></div></div>'
+    ).join('');
+    d.plan.forEach((p, i) => {
+      setTimeout(() => {
+        const el = document.getElementById('s' + i);
+        if (!el) return;
+        el.classList.add('on');
+        el.querySelector('.sstate').textContent = '沙箱已推演';
+      }, 260 * (i + 1));
+    });
+  } catch (e) {
+    say.textContent = '连不上';
+    err.textContent = String(e);
+  } finally {
+    go.disabled = false;
+  }
+}
+
+go.onclick = run;
+q.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+
+// 打开就有东西看：自动跑第一句，评审不用先想说什么
+window.addEventListener('load', () => {
+  q.value = PRESETS[0];
+  setTimeout(run, 260);
+});
+</script>
+</body>
+</html>

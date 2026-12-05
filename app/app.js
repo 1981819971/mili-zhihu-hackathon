@@ -140,8 +140,9 @@ function seedDemo() {
   S.pet = S.pet || '米粒';
   S.onboarded = true;
   S.fam = S.fam && S.fam.length ? S.fam : [
-    { name: '闺女', rel: '女儿' },
-    { name: '李昌洪', rel: '老邻居' },
+    { name: '闺女', rel: '女儿', phone: '13800000001' },
+    { name: '外孙', rel: '外孙', phone: '13800000002' },
+    { name: '李昌洪', rel: '老邻居', phone: '13800000003' },
   ];
   S.rules = [
     {
@@ -202,11 +203,29 @@ function seedDemo() {
     { icon: 'phone', title: '给李昌洪打了电话', sub: '问了他腿好了没', time: '16:10', d: day(2), ms: 0 },
     { icon: 'tv', title: '开了电视', sub: '中央一台', time: '13:05', d: day(2), ms: 0 },
   ];
+  /* 药箱也预置两颗，药箱页不空（2026-11-30 官网演示） */
+  S.med = [
+    { who: '降压药', full: '苯磺酸氨氯地平片', dose: '一次一片', when: '每天早上 8 点', note: '温水送服', pill: '', alias: ['氨氯地平'], photo: '', on: true, last: '07:40' },
+    { who: '降糖药', full: '二甲双胍片', dose: '一次一片', when: '每天晚饭后', note: '随餐服用', pill: '', alias: ['二甲双胍'], photo: '', on: true, last: '' },
+  ];
+  /* 家人端也要有得看：预置血压/血糖记录（家人端空态是官网演示的大减分） */
+  try {
+    if (!localStorage.getItem('mili_vital')) {
+      localStorage.setItem('mili_vital', JSON.stringify([
+        { kind: 'bp', sys: 146, dia: 92, val: null, tone: 'warn', ts: Math.floor((now - 6 * H) / 1000) },
+        { kind: 'bp', sys: 132, dia: 86, val: null, tone: 'ok', ts: Math.floor((now - 30 * H) / 1000) },
+        { kind: 'glu', sys: null, dia: null, val: 6.2, tone: 'ok', ts: Math.floor((now - 20 * H) / 1000) },
+      ]));
+    }
+  } catch (e) {}
   save();
 }
 
-if (DEMO && !localStorage.getItem(STORE_KEY)) {
-  try { seedDemo(); } catch (e) {}
+/* 2026-11-30 修：reconcileIdentity（上面）在开机时就会把状态写进 localStorage，
+   「key 不存在才灌种」的判断永远不成立 —— 演示版种子的记忆/动态全空。
+   改用独立标记：没灌过就灌，灌完落标记。重置演示数据时清掉标记即可重灌。 */
+if (DEMO && !localStorage.getItem(STORE_KEY + '.seeded')) {
+  try { seedDemo(); localStorage.setItem(STORE_KEY + '.seeded', '1'); } catch (e) {}
 }
 /* 身份永远不进备份。以前整包 S 一起存，清数据后连 onboarded:true 和
    测试用的「固化验收爷爷」都回来了 —— 老人直接跳过引导页，还被叫错名字。
@@ -3066,7 +3085,10 @@ async function searchZhihu(q, count) {
   if (__zhihuBusy) return null;                       // 防连点，节约邀测额度
   __zhihuBusy = true;
   try {
-    const url = '/api/zhihu_search?q=' + encodeURIComponent(String(q || '').trim())
+    /* 🚨 必须拼 MILI_API 绝对地址：WebView 里页面跑在 file:// 上，
+       相对 /api/... 会解析成 file:///api/...，Fetch 直接拒发（12-04 真机实锤，
+       「知乎功能没有」的根因就是这一行）。 */
+    const url = MILI_API + '/api/zhihu_search?q=' + encodeURIComponent(String(q || '').trim())
       + '&Count=' + encodeURIComponent(count || 5) + '&SortBy=VoteUpCount:desc';
     const res = await fetch(url, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
     if (!res.ok) return null;
@@ -6578,7 +6600,7 @@ function renderDialPeople() {
   box.innerHTML = '<input id="dialFilter" class="dialfilter" type="search" '
     + 'placeholder="找联系人 · 输名字或号码">' + list.map((p, i) =>
     `<button class="personcard" type="button" data-i="${i}">`
-    + `<span class="pav">${esc(String(p.name).slice(0, 1))}</span>`
+    + `<span class="pav">${esc(String(p.label || p.name).slice(0, 1))}</span>`
     + `<span><span class="pname">${esc(p.label)}</span>`
     + `<span class="psub">${esc(p.from)}${p.phone ? ' · ' + esc(p.phone) : ''}</span></span>`
     + `<span class="pgo">拨</span></button>`).join('');
@@ -7871,6 +7893,32 @@ function afterFamilyBind() {
   try { goPage('famhome'); } catch (e) {}
 }
 
+/* 网页演示钩子（2026-11-30）：官网 iframe 在线体验用，真机不触发。
+   浏览器里没有账号票，routeStart 会把人挡在角色门/注册页 —— 演示没法看。
+   这里给官网演示层两个入口：没有票时直接放行对应端，跳过注册与配对。
+   只写内存态，不清用户数据；真机有 MiliNative 时演示层自会退出，不会调到这里。 */
+window.__MILI_DEMO = {
+  elder() {
+    if (S.accToken && S.accRole === 'elder') { afterElderLogin(); return; }
+    S.role = 'elder'; S.accRole = 'elder'; S.accToken = S.accToken || 'web-demo';
+    S.onboarded = true; save();
+    afterElderLogin();
+  },
+  family() {
+    if (S.accToken && S.accRole === 'fam' && S.pairCode) { afterFamilyBind(); return; }
+    S.role = 'family'; S.accRole = 'fam'; S.accToken = S.accToken || 'web-demo';
+    S.pairCode = S.pairCode || '000000'; S.onboarded = true; save();
+    afterFamilyBind();
+    /* 演示态补身份：不然家人端满屏「还没登录」，守护价值一点看不见 */
+    try {
+      ACC.user = ACC.user || { id: 'demo', phone: '', name: '菲尔特', role: 'fam' };
+      ACC.link = ACC.link || { name: S.me || '陈奶奶' };
+    } catch (e) {}
+  },
+};
+/* 网页演示层用：直达真机页面（?goto=dialer/pay/reg/med/vital/did…） */
+window.__MILI_GO = function (p) { try { goPage(p); return true; } catch (e) { return false; } };
+
 /* 全屏登录 / 填码页。动态建，不碰原来「我的」页里那套账号面板。
    配色按菲尔特定的蚂蚁阿福风：极淡紫白底 + 纯白卡 + 唯一主色亮紫。 */
 let _authBox = null;
@@ -8990,6 +9038,29 @@ function famReadBad() {
 const FAM_BAD_LINE = '<p class="cp small">这会儿读不到老人的记录 —— 上面那张卡里写了原因，照它办就行。</p>';
 
 async function refreshFamCard(force) {
+  /* 演示版不连服务端：直接喂本地种子快照，家人端永远有东西可看
+     （「还没登录/还没配对」的空态是官网演示的大减分，2026-11-30）。 */
+  if (DEMO) {
+    _famRequest++;
+    const nowT = Date.now();
+    _famCard = {
+      ok: true,
+      name: S.me || '陈奶奶',
+      lastat: nowT - 2 * 3600 * 1000,
+      nact: 3,
+      nmed: (S.med || []).length || 2,
+      acts: [
+        { kind: 'call', text: '给外孙打了电话 · 通话 2 分 11 秒', ts: Math.floor((nowT - 2.2 * 3600 * 1000) / 1000) },
+        { kind: 'weather', text: '问明天冷不冷 · 提醒添衣', ts: Math.floor((nowT - 5 * 3600 * 1000) / 1000) },
+        { kind: 'med', text: '提醒吃降压药 · 早上那顿吃了', ts: Math.floor((nowT - 8 * 3600 * 1000) / 1000) },
+      ],
+    };
+    _famCardAt = nowT;
+    _famVital = vitalAll();
+    window.__FAM_SRV = { card: _famCard, vital: _famVital, at: nowT };
+    renderFamOverview(); renderFamVital(); renderFamActs(); renderFamPay();
+    return;
+  }
   if (!ACC.user) {
     _famRequest++;
     _famCard = { ok: false, why: 'not_bound' }; _famCardAt = Date.now();
@@ -9978,7 +10049,11 @@ function showOnboard(edit) {
       if (k === 'acc') {
         if (on && n.openAccessibility) {
           try { n.openAccessibility(); } catch (e) {}
-          say('我把你送到设置页了。找「米粒」，把开关打开就行。', 8000, { slow: true, key: 'acc_guide' });
+          /* 2026-12-01 跨厂商：话术由原生 VendorAdapter 按厂商运行时给——
+             服务伪装名是「随选朗读」，在别家 ROM 列表里不叫米粒，写死必错。 */
+          let accText = '';
+          try { accText = (JSON.parse(n.vendorInfo()) || {}).accText || ''; } catch (e) {}
+          say(accText || '我把你送到设置页了。在列表里找「随选朗读」——那就是米粒，把开关打开就行。', 8000, { slow: true, key: 'acc_guide' });
         }
       }
       if (k === 'mic') {
@@ -11537,7 +11612,6 @@ window.MILI_FALL_NOW = function(by){
           '</span>' + esc(String(S.elderName || S.famName || S.accName || S.me || '长辈')) + '</div></div>' +
         '<div class="f7card">' +
           row('med', '药箱', 'medbox', d.meds + ' 种') +
-          row('spark', '前后对照', 'renew') +
         '</div>' +
         '<div class="f7card">' + row('gear', '设置', 'personal') +
           '<button class="f7row" data-act="open9switch"><span class="ic">' + ic('heart') +
@@ -11999,7 +12073,7 @@ window.MILI_FALL_NOW = function(by){
     ['guard','守护','heart'], ['health','健康','chart'],
     ['device','设备','grid'], ['mine','我的','user']
   ];
-  var root, cur = 'mine', hist = [], built = false, familyMode = false;
+  var root, cur = DEMO ? 'guard' : 'mine', hist = [], built = false, familyMode = false;
   var lastMain = 'mine';
   function tabsHTML(){
     /* 子页也显示同一条 tab，并高亮它归属的主分区，不再忽然空一块 */
@@ -12065,7 +12139,9 @@ window.MILI_FALL_NOW = function(by){
     };
     root = document.createElement('div'); root.id = 'fam7';
     document.body.appendChild(root);
-    render('mine');
+    /* 演示版直接落到守护页 —— 家人端一打开就是「今天怎么样」，
+       不是「我的」设置页（2026-11-30 官网演示）。产品版保持我的。 */
+    render(cur);
     root.addEventListener('click', function(e){
       var n = e.target.closest ? e.target.closest('[data-go],[data-page],[data-act],[data-seg],[data-mtab],[data-cat],[data-top]') : null;
       if (!n) return;
@@ -12748,6 +12824,9 @@ window.MILI_FALL_NOW = function(by){
       if (!document.hidden) { clearTimeout(pullTimer); pullTimer = setTimeout(function(){ window.pullCfgAuto(); }, 400); }
     });
   } catch(e){}
+  /* 演示版不拉云端配置：服务器上 cfg_000000 是空的，一拉就把预置的家人名单/药箱盖掉，
+     拨号页变成「还没存家里人的号码」的空态（2026-11-30 官网演示页实证）。 */
+  if (DEMO) { window.pullCfgAuto = function () {}; }
 
   /* ---- 层骨架 ---- */
   let root = null, page = 'hub', step = 0, err = '', okmsg = '';
@@ -14355,6 +14434,86 @@ setTimeout(function () {
   window.__DEMO_ASK = ask;
   window.__DEMO_AUDIO = audio;
   window.__DEMO_DID = did;
+
+  /* ==========================================================================
+     2026-12-04 · 办事等待卡（屏幕正中）
+     问题：米粒一跳去微信、挂号页、电视，本页就看不见了。老人眼前没有任何反应，
+     只会以为死机，然后连点、乱按、拔电源。
+     只做三件事：说清在办什么、给一个活着的呼吸点、留一个「不办了」的出口。
+     不显示百分比、不编进度 —— 进度是不知道的，编出来就是骗人。
+     ========================================================================== */
+  (function () {
+    var el = null, big = null, sub = null;
+    var t1 = null, t2 = null, hideT = null, showAt = 0;
+
+    function build() {
+      if (el) return el;
+      el = document.createElement('div');
+      el.id = 'miliWait';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.innerHTML = '<div class="wbox">'
+        + '<div class="wdots"><i></i><i></i><i></i></div>'
+        + '<div class="wbig" id="miliWaitBig">我在给您办</div>'
+        + '<div class="wsub" id="miliWaitSub">稍等一下下</div>'
+        + '<button class="wstop" id="miliWaitStop" type="button">不办了</button>'
+        + '</div>';
+      document.body.appendChild(el);
+      big = el.querySelector('#miliWaitBig');
+      sub = el.querySelector('#miliWaitSub');
+      el.querySelector('#miliWaitStop').addEventListener('click', function (e) {
+        e.stopPropagation();
+        end();
+        /* 真停，不是只把卡收起来：内核每步执行前都会查这个开关 */
+        try {
+          var A = window.MILI_AGENT;
+          if (A && (A.stop || A.abort)) (A.stop || A.abort).call(A);
+        } catch (err) {}
+        try { say('好，我不弄了。', 3200); } catch (err) {}
+      });
+      return el;
+    }
+
+    function start(name, args) {
+      build();
+      showAt = Date.now();
+      clearTimeout(t1); clearTimeout(t2); clearTimeout(hideT);
+      big.textContent = '我在给您办';
+      /* 副标题复用已有的动作话术表（那是给老人看的原话，不是工具名） */
+      var line = '';
+      try {
+        line = (typeof ACTION_HINT !== 'undefined' && (ACTION_HINT[name] || TOOL_HINT[name])) || '';
+        if (typeof line === 'function') line = line(args || {});
+      } catch (err) { line = ''; }
+      sub.textContent = line || '稍等一下下';
+      el.classList.add('on');
+      /* 4 秒还没完就换句话。老人等的耐心以「秒」计，一句不动的话等于死机 */
+      t1 = setTimeout(function () {
+        if (el && el.classList.contains('on')) sub.textContent = '还没好，再等等我';
+      }, 4000);
+      /* 20 秒兜底：宁可说没办成，也不让一张卡挂在那儿一直骗人「还在办」 */
+      t2 = setTimeout(function () {
+        if (el && el.classList.contains('on')) {
+          end();
+          try { say('这个我还没办好，回头再试试。', 4200, { slow: true }); } catch (err) {}
+        }
+      }, 20000);
+    }
+
+    function end() {
+      if (!el) return;
+      clearTimeout(t1); clearTimeout(t2);
+      /* 至少留 420ms 再收，否则一闪而过像闪屏，比不显示更吓人 */
+      var left = 420 - (Date.now() - showAt);
+      clearTimeout(hideT);
+      hideT = setTimeout(function () { el.classList.remove('on'); }, Math.max(0, left));
+    }
+
+    window.MILI_WAIT = {
+      start: start, end: end,
+      active: function () { return !!(el && el.classList.contains('on')); },
+    };
+  })();
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else setTimeout(boot, 0);

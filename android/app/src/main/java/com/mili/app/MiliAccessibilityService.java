@@ -200,37 +200,56 @@ public class MiliAccessibilityService extends AccessibilityService {
 
     }
 
-    /* ================= C. 放行 MIUI 的「启动应用」弹窗 =================
+    /* ================= C. 放行厂商「启动应用」确认弹窗 =================
        MIUI 会在我们打开别的 App 时弹一句「米粒 想要打开 夸克，是否允许？」。
        老人根本不知道该点哪个，看到就是这个东西坏了 —— 实测就是这么卡住的。
-       只认这一个弹窗（类名 ConfirmStartActivity，且按钮里有「始终允许」），
-       别的系统弹窗一律不碰。 */
+
+       2026-12-01 跨厂商泛化：硬编码 MIUI 改为规则注册表，每条 =
+       {包名前缀(可空=任意), Activity 类名包含, 按钮文本}。
+       🚨 只收录真机验证过的规则，禁止臆造按钮文本去点系统弹窗——
+       华为(系统管家)/vivo/OPPO 的确认弹窗类名与文本，借测真机抓到后再加。 */
+    private static final String[][] DIALOG_RULES = {
+            /* MIUI/HyperOS「启动应用」确认框 —— 2026-11 真机 cb4a7512 验证（observed） */
+            {null, "ConfirmStartActivity", "始终允许"},
+    };
+
     private void autoAllowLaunch(AccessibilityEvent ev) {
         try {
             String cls = ev.getClassName() == null ? "" : ev.getClassName().toString();
-            if (!cls.contains("ConfirmStartActivity")) return;
-            final Handler h = new Handler(Looper.getMainLooper());
-            for (int i = 1; i <= 4; i++) {
-                h.postDelayed(new Runnable() {
-                    @Override public void run() {
-                        try {
-                            AccessibilityNodeInfo root = getRootInActiveWindow();
-                            if (root == null) return;
-                            AccessibilityNodeInfo b = findText(root, "始终允许", 0);
-                            if (b == null) return;
-                            AccessibilityNodeInfo clk = clickableUp(b, 0);
-                            boolean ok = clk != null && clk.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                            if (!ok) {
-                                android.graphics.Rect r = new android.graphics.Rect();
-                                b.getBoundsInScreen(r);
-                                tapAt((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-                            }
-                            android.util.Log.i("MiliAcc", "已放行启动应用弹窗");
-                        } catch (Throwable ignored) {}
-                    }
-                }, 350L * i);
+            CharSequence p = ev.getPackageName();
+            String pkg = p == null ? "" : p.toString();
+            for (String[] r : DIALOG_RULES) {
+                if (r[0] != null && !pkg.startsWith(r[0])) continue;
+                if (!cls.contains(r[1])) continue;
+                clickAllowButton(r[2]);
+                return;   // 只认一条规则命中，别碰其它系统弹窗
             }
         } catch (Throwable ignored) {}
+    }
+
+    /** 原延迟点击逻辑原样保留（350ms×4 次重试，节点文本→可点上溯→坐标兜底）。 */
+    private void clickAllowButton(String buttonText) {
+        final Handler h = new Handler(Looper.getMainLooper());
+        for (int i = 1; i <= 4; i++) {
+            h.postDelayed(new Runnable() {
+                @Override public void run() {
+                    try {
+                        AccessibilityNodeInfo root = getRootInActiveWindow();
+                        if (root == null) return;
+                        AccessibilityNodeInfo b = findText(root, buttonText, 0);
+                        if (b == null) return;
+                        AccessibilityNodeInfo clk = clickableUp(b, 0);
+                        boolean ok = clk != null && clk.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                        if (!ok) {
+                            android.graphics.Rect r = new android.graphics.Rect();
+                            b.getBoundsInScreen(r);
+                            tapAt((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+                        }
+                        android.util.Log.i("MiliAcc", "已放行启动应用弹窗");
+                    } catch (Throwable ignored) {}
+                }
+            }, 350L * i);
+        }
     }
 
     /* ================= A. 卡点 ================= */
@@ -1022,6 +1041,22 @@ public class MiliAccessibilityService extends AccessibilityService {
         if (INSTANCE == null) return "{\"ok\":false,\"err\":\"no_service\"}";
         boolean ok = tapAt(x, y);
         return "{\"ok\":" + ok + "}";
+    }
+
+    /** 轮询无障碍根窗口，等目标包名真到前台（wxViaMenu 12-04 改造用）。
+        固定延时在微信冷启动上点空过，这里以「根窗口包名」为准，最多等 timeout 毫秒。 */
+    public static boolean waitForPkg(String pkg, long timeoutMs) {
+        long dl = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < dl) {
+            if (INSTANCE != null) {
+                try {
+                    AccessibilityNodeInfo root = INSTANCE.getRootInActiveWindow();
+                    if (root != null && pkg.equals(String.valueOf(root.getPackageName()))) return true;
+                } catch (Throwable ignored) {}
+            }
+            try { Thread.sleep(200); } catch (InterruptedException ignored) {}
+        }
+        return false;
     }
 
     /** 精确按 text 找节点，只认上半屏 —— 排除键盘右下角那个「搜索」。 */
