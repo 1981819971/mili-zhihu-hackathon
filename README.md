@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="chick.png" width="88" alt="米粒">
+  <img src="readme-cover.png" width="100%" alt="米粒 mili · 外婆用不来智能机，我给她做了一只鸡">
 </p>
 
 <h1 align="center">米粒 Mili · 记得住老人的语音陪伴助手</h1>
@@ -9,8 +9,7 @@
 <p align="center">
   <a href="http://47.95.28.27:9001/">官网</a> ·
   <a href="http://47.95.28.27:9001/videos.html">两段演示视频</a> ·
-  <a href="http://47.95.28.27:9001/sim-live/?demo=1">网页版体验（免登录）</a> ·
-  <a href="http://47.95.28.27:9001/world/">3D 演示</a>
+  <a href="http://47.95.28.27:9001/sim-live/?demo=1">网页版体验（免登录）</a>
 </p>
 
 **参赛**：知乎黑客松 S3 · 湾区共创季 —— 主题二「AI × 陪伴与交互 · 数字伙伴与人机新体验」 · 个人参赛 · 队名「暗影刺客」
