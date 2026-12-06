@@ -1,19 +1,16 @@
 # -*- coding: utf-8 -*-
-"""知乎 OAuth 登录（授权码模式）后端骨架，2026-12-06。
+"""知乎 OAuth 登录（授权码模式）后端，2026-12-06 重写对齐官方 zhihu-cli skill 实测。
 
-流程（RFC 6749 authorization_code）：
-  App → GET /api/zhihu_oauth/authorize          302 跳知乎授权页（state 防 CSRF）
-  知乎 → GET /api/zhihu_oauth/callback?code=..&state=..
-       → POST https://openapi.zhihu.com/access_token 换 access_token
-       → GET https://openapi.zhihu.com/user 拿用户基础信息（邮箱/手机/公开内容三类权限之一）
+关键差异（对照官方 hello-world-oauth/lib/oauth.mjs，踩坑实录）：
+  1. authorize 参数名是 app_id（不是 client_id），且不带 scope
+  2. 回调参数是 authorization_code（官方实测；后端兼容 code）
+  3. 实测回调可能不返回 state——有 state 才校验，无则放行并记录
+  4. token 响应 access_token 可能在顶层 / data / Data 三层，逐层兜底
+  5. /user 请求双头鉴权：Authorization Bearer <Access Secret> + X-OAuth-Token <OAuth token>
 
 凭据全部走环境变量，绝不进代码/仓库/日志：
   ZHIHU_OAUTH_APP_ID / ZHIHU_OAUTH_APP_KEY / ZHIHU_OAUTH_REDIRECT_URI
-
-提交通道开启后：项目广场【发布】→【编辑项目】→【查看分配的三方应用的 App id 和 key】，
-把 App_ID / App_KEY 写入服务器环境变量，回调地址登记为
-  http://47.95.28.27:9001/api/zhihu_oauth/callback
-（协议、域名、路径必须与登记完全一致，尾斜杠都不能差——FAQ 明确要求）
+  ZHIHU_ACCESS_SECRET（开放平台 Secret，/user 双头之一）
 """
 import json
 import os
@@ -25,23 +22,24 @@ import urllib.request
 _AUTHORIZE = "https://openapi.zhihu.com/authorize"
 _ACCESS_TOKEN = "https://openapi.zhihu.com/access_token"
 _USER = "https://openapi.zhihu.com/user"
-# 用户数据权限只有三类：邮箱 / 手机 / 公开内容；赛事分配的应用当前未含邮箱权限，
-# scope 超权时知乎静默拒绝授权——先只授权基础公开信息，邮箱权限申请通过后再加。
-_SCOPE = ""
 
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-# state 防 CSRF：一次性、5 分钟有效。真机单用户场景，内存字典够用。
 _STATE = {}
-_STATE_TTL = 300
+_STATE_TTL = 600
 
 ENV_ID = "ZHIHU_OAUTH_APP_ID"
 ENV_KEY = "ZHIHU_OAUTH_APP_KEY"
 ENV_RURI = "ZHIHU_OAUTH_REDIRECT_URI"
+ENV_SECRET = "ZHIHU_ACCESS_SECRET"
 
 
 def configured():
     return all(os.environ.get(k, "").strip() for k in (ENV_ID, ENV_KEY, ENV_RURI))
+
+
+def app_configured():
+    return all(_env(k) for k in (ENV_ID, ENV_KEY, ENV_RURI))
 
 
 def _env(k):
@@ -52,52 +50,98 @@ def _json(code, obj):
     return code, json.dumps(obj, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8"
 
 
+def _pick(d, *paths):
+    """官方响应大小写混乱，逐路径兜底取值。"""
+    for p in paths:
+        cur = d
+        ok = True
+        for k in p.split("."):
+            if not isinstance(cur, dict) or cur.get(k) is None:
+                ok = False
+                break
+            cur = cur[k]
+        if ok and cur not in (None, ""):
+            return cur
+    return None
+
+
 def authorize_redirect():
     """生成 302 目标。凭据缺失时返回 (503, json)。"""
     app_id, ruri = _env(ENV_ID), _env(ENV_RURI)
     if not app_id or not ruri:
         return _json(503, {"ok": False, "why": "OAuth not configured (env missing)"})
-    state = secrets.token_urlsafe(16)
+    state = secrets.token_urlsafe(24)
     _STATE[state] = time.time() + _STATE_TTL
-    # 顺手清过期
     for k in [k for k, v in _STATE.items() if v < time.time()]:
         _STATE.pop(k, None)
-    params = {"response_type": "code", "client_id": app_id,
-              "redirect_uri": ruri, "state": state}
-    if _SCOPE:
-        params["scope"] = _SCOPE
-    q = urllib.parse.urlencode(params)
+    q = urllib.parse.urlencode({
+        "response_type": "code", "app_id": app_id,
+        "redirect_uri": ruri, "state": state,
+    })
     return 302, _AUTHORIZE + "?" + q, "text/plain"
 
 
-def exchange_code(code, state):
-    """回调：校验 state → code 换 token → 拉用户信息。返回 (status, json)。"""
-    st = _STATE.pop(state, None) if state else None
-    if not st or st < time.time():
-        return _json(400, {"ok": False, "why": "state invalid or expired"})
-    app_id, app_key, ruri = _env(ENV_ID), _env(ENV_KEY), _env(ENV_RURI)
-    if not all((app_id, app_key, ruri)):
-        return _json(503, {"ok": False, "why": "OAuth not configured (env missing)"})
-    data = urllib.parse.urlencode({
-        "app_id": app_id, "app_key": app_key,
-        "grant_type": "authorization_code", "redirect_uri": ruri, "code": code,
+def _token_request(code):
+    form = urllib.parse.urlencode({
+        "app_id": _env(ENV_ID), "app_key": _env(ENV_KEY),
+        "grant_type": "authorization_code", "redirect_uri": _env(ENV_RURI),
+        "code": code,
     }).encode()
+    req = urllib.request.Request(_ACCESS_TOKEN, data=form, method="POST")
+    req.add_header("Content-Type", "application/x-www-form-urlencoded")
+    with _OPENER.open(req, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def _user_request(token):
+    """双头鉴权：Access Secret + OAuth Token 同时发送（官方实测姿势）。"""
+    req = urllib.request.Request(_USER)
+    req.add_header("Authorization", "Bearer " + _env(ENV_SECRET))
+    req.add_header("X-OAuth-Token", token)
+    with _OPENER.open(req, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def exchange_code(params):
+    """回调入口：params 是已解析的 query dict。
+    兼容知乎实测：code 参数名是 authorization_code（兼容 code）；state 可能缺省。"""
+    qs = params or {}
+    code = (qs.get("authorization_code") or qs.get("code") or [""])[0]
+    returned_state = (qs.get("state") or [None])[0]
+    if not code:
+        return _json(400, {"ok": False, "why": "回调缺少 authorization_code"})
+    st = _STATE.pop(returned_state, None) if returned_state else None
+    if returned_state and (not st or st < time.time()):
+        return _json(400, {"ok": False, "why": "state 校验失败"})
+    if not app_configured():
+        return _json(503, {"ok": False, "why": "OAuth not configured (env missing)"})
     try:
-        req = urllib.request.Request(_ACCESS_TOKEN, data=data, method="POST")
-        req.add_header("Content-Type", "application/x-www-form-urlencoded")
-        with _OPENER.open(req, timeout=15) as r:
-            tok = json.loads(r.read().decode("utf-8", "replace"))
-        token = tok.get("access_token") or ""
+        tok = _token_request(code)
+        token = _pick(tok, "access_token", "data.access_token", "Data.access_token")
         if not token:
-            return _json(502, {"ok": False, "why": "no access_token"})
-        uq = urllib.request.Request(_USER)
-        uq.add_header("Authorization", "Bearer " + token)
-        with _OPENER.open(uq, timeout=15) as r:
-            user = json.loads(r.read().decode("utf-8", "replace"))
-        # 只回前端需要的最小字段；email 单独给（scope=email 时知乎会返回）
-        return _json(200, {"ok": True, "user": {
-            "name": user.get("name") or "", "headline": user.get("headline") or "",
-            "email": user.get("email") or "", "id": user.get("id") or "",
-        }})
-    except Exception:
-        return _json(502, {"ok": False, "why": "oauth network error"})
+            return _json(502, {"ok": False, "why": "未获得 OAuth access_token",
+                               "upstream_keys": list(tok.keys()) if isinstance(tok, dict) else str(type(tok))})
+        profile_raw = None
+        try:
+            profile_raw = _user_request(str(token))
+        except Exception as ue:
+            profile_raw = {"_user_error": str(ue)[:120]}
+        user = {
+            "name": _pick(profile_raw or {}, "name", "data.name", "Fullname", "data.Fullname"),
+            "headline": _pick(profile_raw or {}, "headline", "data.headline", "Headline"),
+            "email": _pick(profile_raw or {}, "email", "data.email", "Email"),
+            "avatar_url": _pick(profile_raw or {}, "avatar_url", "data.avatar_url", "AvatarUrl"),
+            "id": _pick(profile_raw or {}, "id", "data.id"),
+            "state_verified": bool(returned_state),
+        }
+        user = {k: v for k, v in user.items() if v is not None}
+        return _json(200, {"ok": True, "user": user})
+    except urllib.error.HTTPError as e:
+        try:
+            j = json.loads(e.read().decode("utf-8", "replace"))
+            return _json(502, {"ok": False, "why": j.get("Message") or ("upstream_http_%d" % e.code),
+                               "upstream": j})
+        except Exception:
+            return _json(502, {"ok": False, "why": "upstream_http_%d" % e.code})
+    except Exception as e:
+        return _json(502, {"ok": False, "why": "oauth network error", "detail": str(e)[:120]})

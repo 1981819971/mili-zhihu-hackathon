@@ -317,9 +317,7 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/zhihu_oauth/callback":
             try:
                 import zhihu_oauth
-                code, body, ctype = zhihu_oauth.exchange_code(
-                    (u.query and urllib.parse.parse_qs(u.query).get("code") or [""])[0],
-                    (u.query and urllib.parse.parse_qs(u.query).get("state") or [""])[0])
+                code, body, ctype = zhihu_oauth.exchange_code(urllib.parse.parse_qs(u.query))
             except Exception as e:
                 code, body, ctype = 502, ('{"ok":false,"why":"oauth: %s"}' % e).encode("utf-8"), "application/json"
             self._send(code, body, ctype)
