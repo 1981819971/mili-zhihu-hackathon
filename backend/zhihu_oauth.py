@@ -25,8 +25,9 @@ import urllib.request
 _AUTHORIZE = "https://openapi.zhihu.com/authorize"
 _ACCESS_TOKEN = "https://openapi.zhihu.com/access_token"
 _USER = "https://openapi.zhihu.com/user"
-# 用户数据权限只有三类：邮箱 / 手机 / 公开内容。米粒只用公开内容 + 邮箱。
-_SCOPE = "email"
+# 用户数据权限只有三类：邮箱 / 手机 / 公开内容；赛事分配的应用当前未含邮箱权限，
+# scope 超权时知乎静默拒绝授权——先只授权基础公开信息，邮箱权限申请通过后再加。
+_SCOPE = ""
 
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -61,10 +62,11 @@ def authorize_redirect():
     # 顺手清过期
     for k in [k for k, v in _STATE.items() if v < time.time()]:
         _STATE.pop(k, None)
-    q = urllib.parse.urlencode({
-        "response_type": "code", "client_id": app_id,
-        "redirect_uri": ruri, "scope": _SCOPE, "state": state,
-    })
+    params = {"response_type": "code", "client_id": app_id,
+              "redirect_uri": ruri, "state": state}
+    if _SCOPE:
+        params["scope"] = _SCOPE
+    q = urllib.parse.urlencode(params)
     return 302, _AUTHORIZE + "?" + q, "text/plain"
 
 
