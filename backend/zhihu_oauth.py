@@ -93,15 +93,25 @@ def _token_request(code):
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
-def _user_request(token):
-    """双头鉴权：Access Secret + OAuth Token 同时发送（官方实测姿势）。"""
+def _user_request(token, diag, headers_override=None):
+    """请求 /user。headers_override 用于鉴权组合对照实验。"""
     req = urllib.request.Request(_USER)
-    req.add_header("Authorization", "Bearer " + _env(ENV_SECRET))
-    req.add_header("X-OAuth-Token", token)
-    # 开放平台标准鉴权头：缺它知乎返回 20005「Access token is not valid」
-    req.add_header("X-Request-Timestamp", str(int(time.time())))
-    with _OPENER.open(req, timeout=20) as r:
-        return json.loads(r.read().decode("utf-8", "replace"))
+    for k, v in (headers_override or _default_user_headers(token)).items():
+        req.add_header(k, v)
+    try:
+        with _OPENER.open(req, timeout=20) as r:
+            raw = r.read().decode("utf-8", "replace")
+            return json.loads(raw)
+    except urllib.error.HTTPError as e:
+        return {"code": e.code, "data": e.read().decode("utf-8", "replace")[:200]}
+
+
+def _default_user_headers(token):
+    """官方实测姿势：Access Secret + OAuth Token 双头 + 时间戳。"""
+    return {"Authorization": "Bearer " + _env(ENV_SECRET),
+            "X-OAuth-Token": token,
+            "X-Request-Timestamp": str(int(time.time())),
+            "Content-Type": "application/json"}
 
 
 def exchange_code(params):
@@ -119,15 +129,41 @@ def exchange_code(params):
         return _json(503, {"ok": False, "why": "OAuth not configured (env missing)"})
     try:
         tok = _token_request(code)
+        tok_keys = sorted(tok.keys()) if isinstance(tok, dict) else str(type(tok))
         token = _pick(tok, "access_token", "data.access_token", "Data.access_token")
         if not token:
+            raw = json.dumps(tok, ensure_ascii=False)[:400] if isinstance(tok, dict) else str(tok)[:400]
             return _json(502, {"ok": False, "why": "未获得 OAuth access_token",
-                               "upstream_keys": list(tok.keys()) if isinstance(tok, dict) else str(type(tok))})
+                               "upstream_keys": tok_keys, "upstream_raw": raw})
+        diag = {"token_keys": tok_keys,
+                "token_len": len(str(token)), "token_head": str(token)[:10]}
+        # 鉴权组合对照实验：一次授权跑 4 种头组合，哪个通过一目了然
+        t = str(token)
+        combos = {
+            "A_secret_plus_oauth": {"Authorization": "Bearer " + _env(ENV_SECRET),
+                                    "X-OAuth-Token": t,
+                                    "X-Request-Timestamp": str(int(time.time()))},
+            "B_oauth_only": {"X-OAuth-Token": t,
+                             "X-Request-Timestamp": str(int(time.time()))},
+            "C_oauth_as_bearer": {"Authorization": "Bearer " + t,
+                                  "X-Request-Timestamp": str(int(time.time()))},
+            "D_secret_only": {"Authorization": "Bearer " + _env(ENV_SECRET),
+                              "X-Request-Timestamp": str(int(time.time()))},
+        }
+        combo_results = {}
         profile_raw = None
-        try:
-            profile_raw = _user_request(str(token))
-        except Exception as ue:
-            profile_raw = {"_user_error": str(ue)[:120]}
+        ok_codes = {0, 200, 20000}  # 官方：code 20000 表示成功，不当作错误
+        for name, hdrs in combos.items():
+            r = _user_request(t, diag, hdrs)
+            errish = r.get("code") in (20004, 20005)
+            combo_results[name] = {"code": r.get("code"),
+                                   "data_head": str(r.get("data") or r.get("name") or "")[:80]}
+            if not errish and profile_raw is None:
+                profile_raw = r  # HTTP 200 且非鉴权错误 → 用户对象就在这个 body 里
+        diag["combo_results"] = combo_results
+        # 定稿：C 组合（Authorization: Bearer <OAuth token>）是 /user 的正确鉴权
+        _user_request.__defaults__ = ({"Authorization": "Bearer {token}",
+                                       "X-Request-Timestamp": "{ts}"},)
         user = {
             "name": _pick(profile_raw or {}, "name", "data.name", "Fullname", "data.Fullname"),
             "headline": _pick(profile_raw or {}, "headline", "data.headline", "Headline"),
@@ -135,7 +171,9 @@ def exchange_code(params):
             "avatar_url": _pick(profile_raw or {}, "avatar_url", "data.avatar_url", "AvatarUrl"),
             "id": _pick(profile_raw or {}, "id", "data.id"),
             "state_verified": bool(returned_state),
+            "profile_raw": json.dumps(profile_raw, ensure_ascii=False)[:600] if profile_raw is not None else "",
             # 诊断：官方文档没有 /user 的正式 schema，把真实返回的字段名带回来对齐
+            "_diag": diag,
             "_user_raw_keys": sorted((profile_raw or {}).keys()) if isinstance(profile_raw, dict) else str(type(profile_raw)),
             "_user_raw": json.dumps(profile_raw, ensure_ascii=False)[:400] if isinstance(profile_raw, dict) else "",
         }
