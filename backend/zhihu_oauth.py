@@ -98,6 +98,8 @@ def _user_request(token):
     req = urllib.request.Request(_USER)
     req.add_header("Authorization", "Bearer " + _env(ENV_SECRET))
     req.add_header("X-OAuth-Token", token)
+    # 开放平台标准鉴权头：缺它知乎返回 20005「Access token is not valid」
+    req.add_header("X-Request-Timestamp", str(int(time.time())))
     with _OPENER.open(req, timeout=20) as r:
         return json.loads(r.read().decode("utf-8", "replace"))
 
@@ -133,6 +135,9 @@ def exchange_code(params):
             "avatar_url": _pick(profile_raw or {}, "avatar_url", "data.avatar_url", "AvatarUrl"),
             "id": _pick(profile_raw or {}, "id", "data.id"),
             "state_verified": bool(returned_state),
+            # 诊断：官方文档没有 /user 的正式 schema，把真实返回的字段名带回来对齐
+            "_user_raw_keys": sorted((profile_raw or {}).keys()) if isinstance(profile_raw, dict) else str(type(profile_raw)),
+            "_user_raw": json.dumps(profile_raw, ensure_ascii=False)[:400] if isinstance(profile_raw, dict) else "",
         }
         user = {k: v for k, v in user.items() if v is not None}
         return _json(200, {"ok": True, "user": user})
