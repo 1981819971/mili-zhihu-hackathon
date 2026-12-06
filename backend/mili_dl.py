@@ -16,7 +16,7 @@ FastAPI 按注册顺序匹配，所以 asr_server 里先定义的 /auth/* 不会
 import mimetypes
 import os
 
-from fastapi import APIRouter
+from fastapi import Request, APIRouter
 from fastapi.responses import FileResponse, HTMLResponse
 
 router = APIRouter()
@@ -77,6 +77,46 @@ def zhihu_search(q: str = "", count: int = 10):
         return HTMLResponse(body, status_code=code, media_type=ctype)
     except Exception as e:
         return HTMLResponse('{"error":"zhihu_fail","msg":"' + str(e) + '"}',
+                            status_code=503, media_type="application/json")
+
+
+@router.post("/api/zhihu_zhida")
+async def zhihu_zhida(request: Request):
+    """知乎直答代理（zhida-fast-1p5，支持 stream）。body = {messages:[...], stream?}"""
+    try:
+        from zhihu_proxy import proxy_zhida
+        payload = await request.json()
+        code, body, ctype = proxy_zhida(payload)
+        return HTMLResponse(body, status_code=code, media_type=ctype)
+    except Exception as e:
+        return HTMLResponse('{"error":"zhida_fail","msg":"' + str(e) + '"}',
+                            status_code=503, media_type="application/json")
+
+
+@router.get("/api/zhihu_oauth/authorize")
+def zhihu_oauth_authorize():
+    """302 跳知乎授权页。凭据缺失时返回 503 JSON。"""
+    try:
+        from zhihu_oauth import authorize_redirect
+        from fastapi.responses import RedirectResponse
+        code, body, ctype = authorize_redirect()
+        if code == 302:
+            return RedirectResponse(body, status_code=302)
+        return HTMLResponse(body, status_code=code, media_type=ctype)
+    except Exception as e:
+        return HTMLResponse('{"error":"oauth_fail","msg":"' + str(e) + '"}',
+                            status_code=503, media_type="application/json")
+
+
+@router.get("/api/zhihu_oauth/callback")
+def zhihu_oauth_callback(authorization_code: str = "", code: str = "", state: str = ""):
+    """授权回调：code 换 token 并取回用户基础信息（邮箱/公开内容 scope）。"""
+    try:
+        from zhihu_oauth import exchange_code
+        c, body, ctype = exchange_code({"code": [authorization_code or code], "state": [state] if state else []})
+        return HTMLResponse(body, status_code=c, media_type=ctype)
+    except Exception as e:
+        return HTMLResponse('{"error":"oauth_fail","msg":"' + str(e) + '"}',
                             status_code=503, media_type="application/json")
 
 
