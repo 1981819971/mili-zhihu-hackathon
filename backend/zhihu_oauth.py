@@ -164,12 +164,16 @@ def exchange_code(params):
         # 定稿：C 组合（Authorization: Bearer <OAuth token>）是 /user 的正确鉴权
         _user_request.__defaults__ = ({"Authorization": "Bearer {token}",
                                        "X-Request-Timestamp": "{ts}"},)
+        # 2026-12-06 实测字段名（官方文档无 schema）：fullname/avatar_path/uid/hash_id/url/gender/email
+        # email 空属正常——赛事分配的应用未含邮箱权限，申请通过后才有值
         user = {
-            "name": _pick(profile_raw or {}, "name", "data.name", "Fullname", "data.Fullname"),
-            "headline": _pick(profile_raw or {}, "headline", "data.headline", "Headline"),
-            "email": _pick(profile_raw or {}, "email", "data.email", "Email"),
-            "avatar_url": _pick(profile_raw or {}, "avatar_url", "data.avatar_url", "AvatarUrl"),
-            "id": _pick(profile_raw or {}, "id", "data.id"),
+            "name": _pick(profile_raw or {}, "fullname", "name", "Fullname"),
+            "headline": _pick(profile_raw or {}, "headline"),
+            "email": _pick(profile_raw or {}, "email"),
+            "avatar_url": _pick(profile_raw or {}, "avatar_path", "avatar_url"),
+            "uid": _pick(profile_raw or {}, "uid", "hash_id"),
+            "home_url": _pick(profile_raw or {}, "url"),
+            "gender": _pick(profile_raw or {}, "gender"),
             "state_verified": bool(returned_state),
             "profile_raw": json.dumps(profile_raw, ensure_ascii=False)[:600] if profile_raw is not None else "",
             # 诊断：官方文档没有 /user 的正式 schema，把真实返回的字段名带回来对齐
