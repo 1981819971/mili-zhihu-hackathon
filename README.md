@@ -2,6 +2,8 @@
   <img src="readme-cover.png" width="100%" alt="米粒 mili · 外婆用不来智能机，我给她做了一只鸡">
 </p>
 
+<h1 align="center">米粒：一句话办事，越用越懂老人的语音终端</h1>
+
 <h1 align="center">米粒 Mili · 记得住老人的语音陪伴助手</h1>
 
 <p align="center"><b>装在老人手机上的助手。它记得住，也不会瞎编。</b></p>
