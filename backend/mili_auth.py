@@ -330,6 +330,50 @@ async def register(request: Request):
               user={"id": uid, "phone": phone, "name": name, "role": role})
 
 
+@router.post("/auth/zhihu")
+async def zhihu_login(request: Request):
+    """知乎 OAuth 登录：App 用一次性 state 换用户身份，查/建账号并发正式 token。
+    身份（uid/fullname）来自服务器侧授权会话，不由客户端声明——防冒名。"""
+    import secrets as _secrets
+    try:
+        b = await request.json()
+    except Exception:
+        return bad("没收到内容")
+    state = str(b.get("state") or "").strip()
+    role = str(b.get("role") or "").strip()
+    if role not in ROLES:
+        role = "elder"
+    try:
+        from zhihu_oauth import _SESSION
+        import time as _time
+        sess = _SESSION.get(state)
+        if not sess or sess["ts"] < _time.time() - 600:
+            return bad("授权会话不存在或已过期，请重新授权", 401)
+        prof = sess.get("profile") or {}
+        uid = str(prof.get("uid") or prof.get("hash_id") or "").strip()
+        if not uid:
+            return bad("授权会话里没有用户身份", 401)
+        # 会话一次性消费：防重放
+        _SESSION.pop(state, None)
+        c = db()
+        zphone = "zhihu:" + uid
+        row = c.execute("SELECT * FROM users WHERE phone=? AND role=?", (zphone, role)).fetchone()
+        if not row:
+            name = str(prof.get("name") or "").strip()[:12] or ("老人家" if role == "elder" else "家人")
+            c.execute("INSERT INTO users(phone,salt,pwd,name,role,created) VALUES(?,?,?,?,?,?)",
+                      (zphone, "", "", name, role, int(time.time())))
+            c.commit()
+            row = c.execute("SELECT * FROM users WHERE phone=? AND role=?", (zphone, role)).fetchone()
+        c.execute("DELETE FROM tries WHERE ip=?", (client_ip(request),))
+        c.commit()
+        c.close()
+        return ok(token=new_token(row["id"], row["role"]),
+                  role=row["role"],
+                  user={"id": row["id"], "phone": row["phone"], "name": row["name"], "role": row["role"]})
+    except Exception as e:
+        return bad("知乎登录失败: " + str(e)[:80])
+
+
 @router.post("/auth/login")
 async def login(request: Request):
     try:

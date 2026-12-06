@@ -94,15 +94,29 @@ async def zhihu_zhida(request: Request):
 
 
 @router.get("/api/zhihu_oauth/authorize")
-def zhihu_oauth_authorize():
+def zhihu_oauth_authorize(request: Request):
     """302 跳知乎授权页。凭据缺失时返回 503 JSON。"""
     try:
         from zhihu_oauth import authorize_redirect
         from fastapi.responses import RedirectResponse
-        code, body, ctype = authorize_redirect()
+        import urllib.parse as _up
+        json_mode = (_up.parse_qs(request.url.query).get("json") or [""])[0] == "1"
+        code, body, ctype = authorize_redirect(json_mode=json_mode)
         if code == 302:
             return RedirectResponse(body, status_code=302)
         return HTMLResponse(body, status_code=code, media_type=ctype)
+    except Exception as e:
+        return HTMLResponse('{"error":"oauth_fail","msg":"' + str(e) + '"}',
+                            status_code=503, media_type="application/json")
+
+
+@router.get("/api/zhihu_oauth/session")
+def zhihu_oauth_session(state: str = ""):
+    """App 轮询授权结果：state → {ready, profile}。"""
+    try:
+        from zhihu_oauth import session as zh_session
+        c, body, ctype = zh_session(state)
+        return HTMLResponse(body, status_code=c, media_type=ctype)
     except Exception as e:
         return HTMLResponse('{"error":"oauth_fail","msg":"' + str(e) + '"}',
                             status_code=503, media_type="application/json")

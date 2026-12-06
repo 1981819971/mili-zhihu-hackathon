@@ -3117,6 +3117,63 @@ async function searchZhihu(q, count) {
 /* 经验卡播报：知乎的「人 + 亲历 + 时间沉淀」变成老人听得懂的凭据。
    三要素逐字来自官方接口返回，缺项自动跳过——不编造（承接不自报成功纪律）。
    逐字校验：原话用引号原样念，不合并改写，家人可点链接回原文核对。 */
+/* 经验卡卡片流（2026-12-06）：知乎结果在气泡之外渲染成三张可点卡片。
+   每张卡：答主/年份徽章/赞同数/逐字原话，点卡回原帖；
+   底部「记下来」一键生成求助草稿，同步家人端办事记录（不自动发知乎）。 */
+function showZhihuCards(r) {
+  if (!r || !r.items || !r.items.length) return;
+  try {
+    const old = $('zhihuCards'); if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'zhihuCards';
+    wrap.style.cssText = 'position:fixed;left:12px;right:12px;bottom:96px;z-index:60;'
+      + 'display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;';
+    const head = document.createElement('div');
+    head.style.cssText = 'background:#5B4DF0;color:#fff;border-radius:14px;padding:8px 12px;'
+      + 'font-size:12.5px;font-weight:600;';
+    head.textContent = '和您情况相近的人（来自知乎，点卡片看原帖）';
+    wrap.appendChild(head);
+    r.items.slice(0, 3).forEach((c) => {
+      const a = document.createElement('a');
+      a.href = c.url || 'javascript:void(0)';
+      a.target = '_blank'; a.rel = 'noreferrer';
+      a.style.cssText = 'background:#fff;border-radius:14px;padding:10px 12px;display:block;'
+        + 'text-decoration:none;box-shadow:0 4px 14px rgba(27,29,46,.10);';
+      a.innerHTML = '<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;">'
+        + '<span style="font-weight:600;color:#1B1D2E">答主「' + (c.author || '知乎网友') + '」</span>'
+        + (c.year ? '<span style="background:#EEEBFF;color:#5B4DF0;border-radius:99px;padding:2px 8px">' + c.year + ' 年写的</span>' : '')
+        + (c.votes ? '<span style="color:#6B6E86">' + c.votes + ' 人赞同</span>' : '')
+        + '</div>'
+        + (c.quote ? '<div style="margin-top:6px;font-size:12.5px;line-height:1.6;color:#1B1D2E">'
+          + '原话：<b>「' + c.quote + '」</b></div>' : '');
+      wrap.appendChild(a);
+    });
+    const saveBtn = document.createElement('button');
+    saveBtn.style.cssText = 'background:#fff;border:1px solid #E6E7F5;border-radius:14px;'
+      + 'padding:10px 12px;font-size:12.5px;color:#5B4DF0;font-weight:600;font-family:inherit;';
+    saveBtn.textContent = '记下来：把这个问题和结果存成草稿（给家人看，不发知乎）';
+    saveBtn.onclick = async function () {
+      saveBtn.textContent = '已存草稿，家人端看得见';
+      saveBtn.disabled = true;
+      try {
+        if (accToken() && accRole() === 'elder') {
+          await accApi('/act', {
+            body: { kind: 'zhihu_draft',
+              txt: '求助草稿：' + (r.query || '') + '（知乎经验卡已给参考，待本人确认后发布）',
+              det: 'items=' + r.items.length + ';src=' + ((r.items[0] || {}).url || '') },
+          });
+        } else {
+          S.zhihuDraft = { q: r.query || '', at: Date.now(), items: r.items.length }; save();
+        }
+      } catch (e) {}
+    };
+    wrap.appendChild(saveBtn);
+    document.body.appendChild(wrap);
+    clearTimeout(wrap._t);
+    wrap._t = setTimeout(function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 30000);
+  } catch (e) {}
+}
+
 function digestZhihu(r) {
   if (!r || !r.items || !r.items.length) return null;
   const lines = r.items.map((it, i) => {
@@ -3279,7 +3336,9 @@ function wireAgent() {
     searchZhihu: async (q, count) => {
       try {
         const r = await searchZhihu(q, count);
-        return digestZhihu(r);
+        const dg = digestZhihu(r);
+        try { showZhihuCards(Object.assign({}, r || {}, { query: (dg && dg.query) || q })); } catch (e) {}
+        return dg;
       } catch (e) { return null; }
     },
 
@@ -3914,6 +3973,46 @@ async function accSession() {
 }
 
 /* 登录。role 传了就认那个身份，不传让服务端自己认（同号两身份时它会回 409 + pick）。 */
+/* 知乎 OAuth 登录（2026-12-06）：系统浏览器授权 → 服务器存会话 → App 轮询换取正式 token。
+   身份由服务器侧授权会话决定，App 不声明 uid——防冒名。state 一次性，会话 10 分钟。 */
+async function accZhihuLogin(role) {
+  if (DEMO) return { ok: false, why: '演示版不登录。要看账号功能，用产品版。' };
+  try {
+    const a = await fetch(MILI_API + '/api/zhihu_oauth/authorize?json=1', { cache: 'no-store' });
+    const aj = await a.json();
+    if (!aj || !aj.state || !aj.url) return { ok: false, why: '知乎登录服务没就绪。' };
+    openExternal(aj.url);
+    say('知乎的授权页打开了。点「确认授权」后回来，我这边自动登。', 6000);
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      try {
+        const sr = await fetch(MILI_API + '/api/zhihu_oauth/session?state=' + encodeURIComponent(aj.state), { cache: 'no-store' });
+        const sj = await sr.json();
+        if (sj && sj.ready && sj.profile) {
+          const lr = await accApi('/auth/zhihu', { body: { state: aj.state, role: role }, tok: '' });
+          if (!lr.ok) return { ok: false, why: lr.why || '登录交换失败。' };
+          S.accToken = lr.token || '';
+          S.famToken = ''; S.elderToken = '';
+          S.accRole = lr.role || role;
+          S.accPhone = (lr.user && lr.user.phone) || '';
+          S.mePhone = S.accPhone;
+          S.accName = (lr.user && lr.user.name) || '';
+          S.famName = S.accRole === 'fam' ? S.accName : '';
+          save();
+          ACC.user = lr.user || null;
+          try { famCardReset(); } catch (e) {}
+          if (S.accRole === 'elder') pullMeds().catch(function () {});
+          say('知乎账号连上了，「' + S.accName + '」。', 5000);
+          return { ok: true, user: lr.user, role: S.accRole };
+        }
+      } catch (e) {}
+    }
+    return { ok: false, why: '等了两分钟没等到授权，再试一次。' };
+  } catch (e) {
+    return { ok: false, why: '知乎登录开不了：' + (e && e.message ? e.message : '网络问题') };
+  }
+}
+
 async function accLogin(phone, pwd, role) {
   if (DEMO) return { ok: false, why: '演示版不登录。要看账号功能，用产品版。' };
   phone = String(phone || '').replace(/\D/g, '');
@@ -7965,9 +8064,12 @@ function authScreen(kind) {
     + 'border-radius:16px;padding:16px;font-size:17px;font-weight:700;font-family:inherit">'
     + (elder ? '注册并登录' : '连上老人端') + '</button>'
     + (elder
-        ? '<button id="authLogin" style="width:100%;background:#fff;color:#5B4DF0;'
+        ? '<button id="authZhihu" style="width:100%;background:#fff;color:#1B1D2E;'
         + 'border:1px solid #E6E7F5;border-radius:16px;padding:14px;font-size:16px;'
-        + 'font-weight:600;margin-top:10px;font-family:inherit">已经有账号了，直接登录</button>'
+        + 'font-weight:600;margin-top:10px;font-family:inherit">用知乎账号登录（推荐，免注册）</button>'
+        + '<button id="authLogin" style="width:100%;background:#fff;color:#5B4DF0;'
+        + 'border:1px solid #E6E7F5;border-radius:16px;padding:14px;font-size:15px;'
+        + 'margin-top:10px;font-family:inherit">用手机号和密码登录</button>'
         : '')
     + '<button id="authBack" style="width:100%;background:transparent;color:#6B6E86;'
     + 'border:0;padding:14px;font-size:15px;margin-top:6px;font-family:inherit">换一端</button>'
@@ -8926,7 +9028,8 @@ function renderFamOverview() {
       sub = '这台手机现在登的是老人号'
         + (S.me ? '（' + S.me + '）' : '')
         + '。家人端看的是家属那一侧的数据，得换成家人的号登一次。';
-      act = '<button class="act-btn ghost" id="famGoLogin" style="width:100%;margin-top:10px">用家人号登录</button>';
+      act = '<button class="act-btn ghost" id="famGoLogin" style="width:100%;margin-top:10px">用家人号登录</button>'
+           + '<button class="act-btn ghost" id="famZhihuLogin" style="width:100%;margin-top:10px">用知乎账号登录家人端</button>';
     } else if (d && d.why === 'not_bound') {
       ttl = '还没跟老人配对。';
       sub = '生成一个配对码，让老人填一次，这里就有东西了。';
@@ -8939,6 +9042,17 @@ function renderFamOverview() {
       + '<p class="famsub">' + esc(sub) + '</p>'
       + act
       + '</div>';
+    const zg = $('famZhihuLogin');
+    if (zg) {
+      zg.onclick = async () => {
+        const old = zg.innerHTML;
+        zg.innerHTML = '正在打开知乎授权…'; zg.disabled = true;
+        const r = await accZhihuLogin('fam');
+        zg.innerHTML = old; zg.disabled = false;
+        if (r && r.ok) { goPage('home'); return; }
+        say(r && r.why ? r.why : '知乎登录没走完，再试一次。', 6000);
+      };
+    }
     const g = $('famGoLogin');
     if (g) {
       g.onclick = () => {

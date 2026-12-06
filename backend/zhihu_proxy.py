@@ -177,12 +177,15 @@ def proxy_get(query_string):
         http_status, mapped = _ERRMAP.get(biz, (502, "upstream_error"))
         return _json(http_status, {"ok": False, "code": biz, "why": mapped})
 
+    items = normalize_items(data)
     payload = {
         "ok": True,
         "code": 0,
         "query": query,
         "has_more": bool((data.get("Data") or {}).get("HasMore")),
-        "items": normalize_items(data),
+        "items": items,
+        # 经验卡：答主/年份/赞同数/逐字原句——App 端直接播报的凭据
+        "cards": build_experience_cards(items, query),
     }
     _cache_put(cache_key, payload)
     return _json(200, payload)

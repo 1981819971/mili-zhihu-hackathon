@@ -27,6 +27,9 @@ _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 _STATE = {}
 _STATE_TTL = 600
+# 授权成功会话：state → {profile, token, ts}。App 轮询 /api/zhihu_oauth/session 取走后 60 秒内仍可重取（防慢网重复轮询丢失）。
+_SESSION = {}
+_SESSION_TTL = 600
 
 ENV_ID = "ZHIHU_OAUTH_APP_ID"
 ENV_KEY = "ZHIHU_OAUTH_APP_KEY"
@@ -65,8 +68,9 @@ def _pick(d, *paths):
     return None
 
 
-def authorize_redirect():
-    """生成 302 目标。凭据缺失时返回 (503, json)。"""
+def authorize_redirect(json_mode=False):
+    """生成 302 目标；json_mode=True 时返回 (200, {state, url}) 供 App 轮询。
+    凭据缺失时返回 (503, json)。"""
     app_id, ruri = _env(ENV_ID), _env(ENV_RURI)
     if not app_id or not ruri:
         return _json(503, {"ok": False, "why": "OAuth not configured (env missing)"})
@@ -78,7 +82,10 @@ def authorize_redirect():
         "response_type": "code", "app_id": app_id,
         "redirect_uri": ruri, "state": state,
     })
-    return 302, _AUTHORIZE + "?" + q, "text/plain"
+    url = _AUTHORIZE + "?" + q
+    if json_mode:
+        return _json(200, {"ok": True, "state": state, "url": url})
+    return 302, url, "text/plain"
 
 
 def _token_request(code):
@@ -182,6 +189,9 @@ def exchange_code(params):
             "_user_raw": json.dumps(profile_raw, ensure_ascii=False)[:400] if isinstance(profile_raw, dict) else "",
         }
         user = {k: v for k, v in user.items() if v is not None}
+        # 存会话供 App 轮询（App 端不持有 app_key，token 交换只在后端）
+        if returned_state:
+            _SESSION[returned_state] = {"profile": user, "token": str(token), "ts": time.time()}
         return _json(200, {"ok": True, "user": user})
     except urllib.error.HTTPError as e:
         try:
@@ -192,3 +202,16 @@ def exchange_code(params):
             return _json(502, {"ok": False, "why": "upstream_http_%d" % e.code})
     except Exception as e:
         return _json(502, {"ok": False, "why": "oauth network error", "detail": str(e)[:120]})
+
+
+def session(state):
+    """App 轮询：state → 授权结果。10 分钟有效；App 拿到即完成登录。"""
+    if not state:
+        return _json(400, {"ok": False, "why": "state required"})
+    for k in [k for k, v in _SESSION.items() if v["ts"] < time.time() - _SESSION_TTL]:
+        _SESSION.pop(k, None)
+    sess = _SESSION.get(state)
+    if not sess:
+        return _json(200, {"ok": True, "ready": False})
+    return _json(200, {"ok": True, "ready": True,
+                       "profile": sess["profile"], "expires_in": max(0, int(_SESSION_TTL - (time.time() - sess["ts"])))})
