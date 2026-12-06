@@ -3098,9 +3098,12 @@ async function searchZhihu(q, count) {
     const items = j.items.slice(0, 3).map((it) => ({
       title: it.title || '',
       summary: String(it.summary || '').replace(/\s+/g, ' ').trim().slice(0, 90),
+      // 经验卡三要素：答主 / 年份 / 赞同数 + 逐字原句（证据校验：引用不改写）
       url: it.url || '',
       author: it.author || '',
       votes: it.votes || 0,
+      year: (function () { try { const t = parseInt(it.time, 10); return t > 0 ? new Date(t * 1000).getFullYear() : ''; } catch (e) { return ''; } })(),
+      quote: (String(it.summary || '').split('。')[0] || '').replace(/\s+/g, ' ').trim().slice(0, 120),
     }));
     return { items: items, query: j.query || q };
   } catch (e) {
@@ -3111,11 +3114,18 @@ async function searchZhihu(q, count) {
 }
 
 /* 把知乎结果压成老人听得懂、且不当事实的口吻。*/
+/* 经验卡播报：知乎的「人 + 亲历 + 时间沉淀」变成老人听得懂的凭据。
+   三要素逐字来自官方接口返回，缺项自动跳过——不编造（承接不自报成功纪律）。
+   逐字校验：原话用引号原样念，不合并改写，家人可点链接回原文核对。 */
 function digestZhihu(r) {
   if (!r || !r.items || !r.items.length) return null;
   const lines = r.items.map((it, i) => {
-    const s = it.summary ? ('：' + it.summary) : '';
-    return (i + 1) + '）知乎上' + (it.author ? it.author + '说' : '有人说') + s;
+    const who = it.author ? '答主「' + it.author + '」' : '一位知乎网友';
+    const seg = [];
+    seg.push(it.year ? (i + 1) + '）这是 ' + it.year + ' 年' + who + '写的' : (i + 1) + '）这是' + who + '写的');
+    if (it.votes) seg.push(it.votes + ' 人赞同');
+    if (it.quote) seg.push('原话是：「' + it.quote + '」');
+    return seg.join('，');
   });
   return {
     text: '知乎上大家是这么聊这个的。' + lines.join('。') + '。这是别人的经验，不是大夫的话，具体还得问医生。',

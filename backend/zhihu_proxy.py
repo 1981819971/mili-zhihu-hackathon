@@ -186,3 +186,134 @@ def proxy_get(query_string):
     }
     _cache_put(cache_key, payload)
     return _json(200, payload)
+
+
+# ============================================================================
+# 经验卡（2026-12-06）：把知乎的「人 + 亲历 + 时间沉淀」变成产品机制
+# 口播模板：这是 {year} 年{who}写的，{votes} 人赞同……（原话逐字引用，不合并改写）
+# ============================================================================
+
+def _fmt_year(ts):
+    """EditTime/CreateTime → '2019'；无时间戳给空串，不编造。"""
+    try:
+        ts = int(ts or 0)
+    except (TypeError, ValueError):
+        ts = 0
+    if ts <= 0:
+        return ""
+    return time.strftime("%Y", time.localtime(ts))
+
+
+def build_experience_cards(items, query="", top=3):
+    """从归一化 items 里选 top N 生成经验卡。
+
+    每张卡字段（全部来自官方 API 返回，缺的给空——不脑补）：
+      author  答主名
+      year    内容年份（播报用「X 年」）
+      votes   赞同数
+      quote   摘要中的首句（逐字引用，供口语播报与回溯比对）
+      url     原帖链接（带溯源 UTM）
+      authority 平台权威等级
+    """
+    cards = []
+    for it in (items or [])[:max(1, top)]:
+        if not isinstance(it, dict) or not (it.get("title") or it.get("summary")):
+            continue
+        summary = (it.get("summary") or "").strip()
+        # 逐字引用：取摘要首句（到第一个句号/换行为止），不改写
+        quote = summary.split("。")[0].split("\n")[0].strip()[:120] if summary else ""
+        cards.append({
+            "author": (it.get("author") or "").strip(),
+            "year": _fmt_year(it.get("time")),
+            "votes": int(it.get("votes") or 0),
+            "quote": quote,
+            "url": it.get("url") or "",
+            "authority": it.get("authority") or "",
+        })
+    return cards
+
+
+def announce_line(card):
+    """一张卡 → 一句人话播报（年份、赞同数、答主身份三要素，缺项自动跳过）。"""
+    if not card:
+        return ""
+    parts = []
+    who = ("答主「%s」" % card["author"]) if card.get("author") else "一位知乎网友"
+    if card.get("year"):
+        parts.append("这是 %s 年%s写的" % (card["year"], who))
+    else:
+        parts.append("这是%s写的" % who)
+    if card.get("votes"):
+        parts.append("%d 人赞同" % card["votes"])
+    line = "，".join(parts)
+    if card.get("quote"):
+        line += "。原话是：「%s」" % card["quote"]
+    return line
+
+
+# ============================================================================
+# 知乎直答（zhida）：POST https://developer.zhihu.com/v1/chat/completions
+# 模型 zhida-fast-1p5 / zhida-thinking-1p5 / zhida-agent；支持 stream:true
+# 用于「带引用的追问」——搜索给料，直答给一段可追问的综合回答
+# ============================================================================
+
+ZHIDA_API = "https://developer.zhihu.com/v1/chat/completions"
+ZHIDA_MODEL = "zhida-fast-1p5"
+
+
+def build_zhida_request(messages, model=None, stream=False, secret=None, ts=None):
+    """纯函数：构造直答 POST Request。messages = [{"role","content"},...]"""
+    if secret is None:
+        secret = os.environ.get(ENV_SECRET, "").strip()
+    if ts is None:
+        ts = int(time.time())
+    body = json.dumps({
+        "model": model or ZHIDA_MODEL,
+        "messages": messages,
+        "stream": bool(stream),
+    }, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(ZHIDA_API, data=body, method="POST")
+    req.add_header("Authorization", "Bearer " + secret)
+    req.add_header("X-Request-Timestamp", str(ts))
+    req.add_header("Content-Type", "application/json")
+    return req
+
+
+def proxy_zhida(payload):
+    """直答代理入口：payload 已是解析后的 JSON dict（含 messages）。
+    返回 (http_status, body_bytes, content_type)。stream 时透传上游原始流。"""
+    if not isinstance(payload, dict) or not isinstance(payload.get("messages"), list) \
+            or not payload.get("messages"):
+        return _json(400, {"ok": False, "code": 10001, "why": "messages required"})
+    if len(json.dumps(payload.get("messages"), ensure_ascii=False)) > 24000:
+        return _json(400, {"ok": False, "code": 10001, "why": "messages too large"})
+
+    if not secret_configured():
+        return _json(503, {"ok": False, "code": 503, "why": "ZHIHU_ACCESS_SECRET not configured"})
+
+    stream = bool(payload.get("stream"))
+    try:
+        req = build_zhida_request(payload.get("messages"), payload.get("model"), stream)
+        with _OPENER.open(req, timeout=60) as r:
+            raw = r.read()
+        if stream:
+            return 200, raw, "text/event-stream; charset=utf-8"
+        data = json.loads(raw.decode("utf-8", "replace"))
+        answer = ""
+        try:
+            answer = data["choices"][0]["message"]["content"] or ""
+        except Exception:
+            pass
+        return _json(200, {"ok": True, "answer": answer, "raw": data})
+    except urllib.error.HTTPError as e:
+        why = "upstream_http_%d" % e.code
+        try:
+            j = json.loads(e.read().decode("utf-8", "replace"))
+            why = j.get("Message") or why
+        except Exception:
+            pass
+        http_status, mapped = _ERRMAP.get(30001 if e.code == 429 else 90001,
+                                          (502, "upstream_error"))
+        return _json(http_status, {"ok": False, "why": why or mapped})
+    except Exception:
+        return _json(502, {"ok": False, "code": 90001, "why": "network_error"})

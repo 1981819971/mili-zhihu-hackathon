@@ -15,6 +15,7 @@
     现在模型和音频是独立文件，按需下载，首屏只要 three + app.js。
 """
 import asyncio
+import json
 import gzip
 import hashlib
 import io
@@ -284,6 +285,43 @@ class H(BaseHTTPRequestHandler):
                 code, body, ctype = zhihu_proxy.proxy_get(u.query)
             except Exception as e:
                 code, body, ctype = 502, ('{"ok":false,"why":"zhihu proxy: %s"}' % e).encode("utf-8"), "application/json"
+            self._send(code, body, ctype)
+            return
+
+        # 知乎直答（带引用的追问）：POST JSON {messages:[...], stream?}
+        if path == "/api/zhihu_zhida" and self.command == "POST":
+            try:
+                import zhihu_proxy
+                payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0).decode("utf-8", "replace"))
+                code, body, ctype = zhihu_proxy.proxy_zhida(payload)
+            except Exception as e:
+                code, body, ctype = 502, ('{"ok":false,"why":"zhida proxy: %s"}' % e).encode("utf-8"), "application/json"
+            self._send(code, body, ctype)
+            return
+
+        # 知乎 OAuth 登录（授权码模式）：凭据走环境变量，回调登记在赛事后台
+        if path == "/api/zhihu_oauth/authorize":
+            try:
+                import zhihu_oauth
+                code, body, ctype = zhihu_oauth.authorize_redirect()
+            except Exception as e:
+                code, body, ctype = 502, ('{"ok":false,"why":"oauth: %s"}' % e).encode("utf-8"), "application/json"
+            if code == 302:
+                self.send_response(302)
+                self.send_header("Location", body)
+                self.end_headers()
+            else:
+                self._send(code, body, ctype)
+            return
+
+        if path == "/api/zhihu_oauth/callback":
+            try:
+                import zhihu_oauth
+                code, body, ctype = zhihu_oauth.exchange_code(
+                    (u.query and urllib.parse.parse_qs(u.query).get("code") or [""])[0],
+                    (u.query and urllib.parse.parse_qs(u.query).get("state") or [""])[0])
+            except Exception as e:
+                code, body, ctype = 502, ('{"ok":false,"why":"oauth: %s"}' % e).encode("utf-8"), "application/json"
             self._send(code, body, ctype)
             return
 
