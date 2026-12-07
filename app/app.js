@@ -2499,6 +2499,7 @@ function doingText(tool, args) {
 /* 智能体阶段钩子：内核在开始思考/执行工具时喊这里，状态条跟着走。
    之前「在想」从来没人调 —— DeepSeek 那两秒屏幕显示「在听」，老人以为没反应。 */
 window.__onAgentPhase = function (phase, tool, args) {
+  try { if (phase === 'doing') showTaskBanner(tool); else hideTaskBanner(); } catch (e) {}
   try {
     if (phase === 'think') { cbStatus('think'); cvState('think'); }
     else if (phase === 'doing') { cbStatus('doing', tool, args); }
@@ -2640,6 +2641,8 @@ window.__onAsr = function (txt, isFinal) {
     var n = String(txt || '').replace(/[\s，。！？、,.!?!]/g, '');
     if (isFinal && n === '米粒') {
       if (window.__F7_FAMILY) return;
+      /* App 可能被压在 MIUI 桌面底下——先把自己拉回前台，再回主界面。 */
+      try { var _nn = NATIVE(); if (_nn && _nn.bringMain) _nn.bringMain(); } catch (e) {}
       try { if (window.__V9_CLOSE) window.__V9_CLOSE(); } catch (e) {}
       try { S.page = ''; goPage('home'); } catch (e) {}
       try { say('回来了。', 2200); } catch (e) {}
@@ -2648,6 +2651,33 @@ window.__onAsr = function (txt, isFinal) {
   } catch (e) {}
   try { if (window.__cvOn && window.__onSpeech) window.__onSpeech(txt, isFinal); } catch (e) {}
 };
+
+/* 2026-12-07 紫色办事横幅：agent 动手时屏幕中部的固定提示（视觉不出声——
+   与结果播报的双声音打架就是这么来的）。开始由 __onAgentPhase('doing') 驱动，
+   播报结果时收起，另有 30 秒兜底。 */
+let _taskBannerEl = null; let _taskBannerT = 0;
+function showTaskBanner(toolName) {
+  try {
+    hideTaskBanner();
+    var d = document.createElement('div');
+    d.id = 'taskBanner';
+    d.style.cssText = 'position:fixed;left:14px;right:14px;top:42%;z-index:99998;'
+      + 'background:linear-gradient(135deg,#5B4DF0,#7C6CF7);color:#fff;border-radius:20px;'
+      + 'padding:22px 18px;text-align:center;box-shadow:0 10px 40px rgba(91,77,240,.45);pointer-events:none;';
+    var t = { call: '打电话', video: '打视频', wechat_call: '打微信视频', wechat_message: '发微信',
+      pay: '付款', redpacket: '发红包', navigate: '导航', search_web: '查资料', search_zhihu: '查知乎经验' };
+    d.innerHTML = '<div style="font-size:21px;font-weight:700">米粒正在办事</div>'
+      + '<div style="margin-top:8px;font-size:15px;opacity:.92">正在' + (t[toolName] || '办事')
+      + '，请勿点击屏幕，我马上回来。</div>';
+    document.body.appendChild(d);
+    _taskBannerEl = d;
+    _taskBannerT = Date.now();
+    setTimeout(function () { if (_taskBannerEl === d) hideTaskBanner(); }, 30000);
+  } catch (e) {}
+}
+function hideTaskBanner() {
+  try { if (_taskBannerEl) { _taskBannerEl.remove(); _taskBannerEl = null; } } catch (e) {}
+}
 
 function noteLastSay(t) { window.__lastSay = t; }
 
@@ -3166,12 +3196,15 @@ function showZhihuCards(r) {
       const a = document.createElement('a');
       a.href = c.url || 'javascript:void(0)';
       a.target = '_blank'; a.rel = 'noreferrer';
-      /* 2026-12-07：sim-live 嵌在官网 iframe 里时，target=_blank 会被沙箱拦
-         成「点了没反应/白屏」。同源 iframe 用 window.top.open 交给顶层开新窗。 */
+      /* 2026-12-07 两处白屏根因：真机 WebView 的 target=_blank 不开新窗
+         （点卡片直接白屏）；sim-live 嵌官网 iframe 时又被沙箱拦。统一改
+         原生 Intent 交给系统浏览器（openExternal），iframe 态交顶层开窗。 */
       a.onclick = function (ev) {
+        ev.preventDefault();
         try {
-          if (window.self !== window.top && c.url) { ev.preventDefault(); window.top.open(c.url, '_blank'); }
-        } catch (e) { /* 跨域时保持默认行为 */ }
+          if (window.self !== window.top && window.top && window.top.open) { window.top.open(c.url, '_blank'); return; }
+        } catch (e) {}
+        try { if (typeof openExternal === 'function') openExternal(c.url); else location.href = c.url; } catch (e) {}
       };
       a.style.cssText = 'background:#fff;border-radius:14px;padding:10px 12px;display:block;'
         + 'text-decoration:none;box-shadow:0 4px 14px rgba(27,29,46,.10);';
@@ -3734,9 +3767,9 @@ async function agentSay(text, quiet, opts) {
     onToolBegin: function (tool) {
       /* 只有真动手才收麦，闲聊不进这个回调。 */
       if (typeof CALL !== 'undefined' && CALL.on) { try { callExit('task'); } catch (e) {} }
-      /* 2026-12-07 菲尔特要求：办事开始要有提示——老人不知道「它正在办」，
-         中途去动屏幕会把无障碍流程点乱。 */
-      try { say('正在办，屏幕先别动，我一会儿就好。', 3600, { key: 'task_begin' }); } catch (e) {}
+      /* 2026-12-07 菲尔特要求提示。第一版用 say() 播报——和工具完成后的
+         fastReply 两路声音打架。改成紫色视觉横幅（__onAgentPhase('doing')
+         驱动 showTaskBanner），不出声、不打架。 */
     },
     tools: voiceTools,
     /* 闲聊轮（只挂 3 个只读工具）走精简 systemPrompt，首字延迟大幅下降。 */

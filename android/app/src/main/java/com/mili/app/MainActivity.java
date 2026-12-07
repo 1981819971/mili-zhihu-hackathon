@@ -3062,6 +3062,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void launch(String pkg) { launchApp(pkg); }
 
+        /** 2026-12-07：把米粒自己拉回前台——老人在系统桌面喊「米粒」时，
+            JS 总路由先把这个方法调了，再回主界面；不然只切了页看不见界面。 */
+        @JavascriptInterface
+        public void bringMain() {
+            try {
+                Intent i = new Intent(MainActivity.this, MainActivity.class);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(i);
+            } catch (Throwable ignored) {}
+        }
+
         @JavascriptInterface
         public void launchApp(String pkg) {
             /* 走 AppMatch：它还要处理「@@dial / @@camera」这类没有桌面图标的系统入口
