@@ -30,6 +30,14 @@ ASR_TOKEN = os.environ.get("ASR_TOKEN", "").strip()   # 端口对公网开着，
 
 app = FastAPI(title="米粒 ASR", docs_url=None, redoc_url=None)
 
+# 2026-11-24 首屏 582KB JS 裸传，压一下再发，手机上首屏明显快
+try:
+    from fastapi.middleware.gzip import GZipMiddleware
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
+except Exception as _gz_e:
+    print("GZip 未挂载:", _gz_e)
+
+
 # 账号 / 配对 / 药箱 / 体征与 ASR 同进程：远端一直是这样挂的，
 # 仓库这份之前只留了 init 没挂 router，导致本地起服务时 /auth/* 全部 404。
 try:
@@ -218,6 +226,25 @@ def health():
 
 
 @app.post("/asr")
+def _recognize_sync(wav_path):
+    """sherpa-onnx 同步推理，独立函数——必须在线程池里跑：
+    decode_stream 是 CPU 密集同步调用，直接在 async 里跑会阻塞整个
+    event loop（官网/配对/意图/TTS 全排队），表现为 App 卡死、识别截断。"""
+    import wave as _w
+    import numpy as _np
+    rec = warm()
+    with _w.open(wav_path, "rb") as f:
+        sr = f.getframerate()
+        raw = f.readframes(f.getnframes())
+    samples = _np.frombuffer(raw, dtype=_np.int16).astype(_np.float32) / 32768.0
+    s = rec.create_stream()
+    s.accept_waveform(sr, samples)      # sherpa-onnx 只有这个接口，没有 accept_wave_file
+    rec.decode_stream(s)
+    text = (s.result.text or "").strip()
+    text = re.sub(r"<\|[^|]*\|>", "", text).strip()
+    return fix_names(text)
+
+
 async def asr(request: Request, audio: UploadFile = File(...)):
     if ASR_TOKEN and request.query_params.get("k", "") != ASR_TOKEN:
         return JSONResponse({"text": "", "error": "forbidden"}, status_code=403)
@@ -227,19 +254,8 @@ async def asr(request: Request, audio: UploadFile = File(...)):
     wav = None
     try:
         wav = to_wav(data)
-        rec = warm()
-        import wave as _w
-        import numpy as _np
-        with _w.open(wav, "rb") as f:
-            sr = f.getframerate()
-            raw = f.readframes(f.getnframes())
-        samples = _np.frombuffer(raw, dtype=_np.int16).astype(_np.float32) / 32768.0
-        s = rec.create_stream()
-        s.accept_waveform(sr, samples)      # sherpa-onnx 只有这个接口，没有 accept_wave_file
-        rec.decode_stream(s)
-        text = (s.result.text or "").strip()
-        text = re.sub(r"<\|[^|]*\|>", "", text).strip()
-        text = fix_names(text)
+        import asyncio as _aio
+        text = await _aio.get_event_loop().run_in_executor(None, _recognize_sync, wav)
         return {"text": text}
     except Exception as e:                       # noqa: BLE001
         import traceback
@@ -257,3 +273,30 @@ if __name__ == "__main__":
     import uvicorn
     warm()
     uvicorn.run(app, host="0.0.0.0", port=PORT, workers=1)
+
+# 2026-11-19 安装包下载页（/dl）
+from mili_ha import router as _ha_router
+app.include_router(_ha_router)
+
+# 2026-11-24 意图 API（/v1/intent）：必须在 mili_dl 的 /{path:path} 兜底之前注册，
+# 否则 /v1/* 会被静态通配吃掉。
+try:
+    from mili_intent import router as _intent_router
+    app.include_router(_intent_router)
+    print("意图 API 已挂载")
+except Exception as _e:
+    print("意图 API 未挂载:", _e)
+
+from mili_tv import router as _tv_router
+app.include_router(_tv_router)
+from mili_dl import router as _dl_router
+app.include_router(_dl_router)
+
+# 2026-11-19 知乎官方 API 搜索代理
+from zhihu_proxy import proxy_get as _zhihu_proxy_get
+from fastapi.responses import JSONResponse as _ZJ
+@app.get("/api/zhihu_search")
+def _zhihu_search(q: str = "", Query: str = "", count: int = 10):
+    q = q or Query
+    code, body, ctype = _zhihu_proxy_get("Query=" + __import__("urllib.parse",fromlist=["quote"]).quote(q) + "&Count=" + str(count))
+    return _ZJ(content=body, status_code=code, media_type=ctype)
