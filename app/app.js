@@ -2202,6 +2202,18 @@ function startCv() {
   /* 原生每一句说完都会回调这里。注意：这里不 stopListen，
      麦克风从头到尾没放手 —— 这就是「连贯」的全部。 */
   window.__onSpeech = function (txt, isFinal) {
+    /* 2026-12-07 菲尔特反馈：在其他页面喊「米粒」没反应。唤醒词是双声
+       「米粒米粒」才进通话，但单声「米粒」也应该被当成「回家」指令——
+       任何非主界面页面识别出「米粒」，关浮层回首页，不做别的解析。 */
+    try {
+      if (typeof txt === 'string' && txt.replace(/[\s，。！？、,.!?!]/g, '') === '米粒'
+          && window.S && S.page && S.page !== 'home') {
+        try { if (window.__V9_CLOSE) window.__V9_CLOSE(); } catch (e) {}
+        try { S.page = ''; goPage('home'); } catch (e) {}
+        try { say('回来了。', 2200); } catch (e) {}
+        return;
+      }
+    } catch (e) {}
     if (!txt) return;
     CALL.last = Date.now();          // 老人在出声 → 通话续命
     CALL.grace = 0;                  // 真的开口了，首轮那份额外宽限就不再需要
@@ -3983,7 +3995,7 @@ async function accZhihuLogin(role) {
     if (!aj || !aj.state || !aj.url) return { ok: false, why: '知乎登录服务没就绪。' };
     openExternal(aj.url);
     say('知乎的授权页打开了。点「确认授权」后回来，我这边自动登。', 6000);
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 150; i++) {
       await new Promise((r) => setTimeout(r, 2000));
       try {
         const sr = await fetch(MILI_API + '/api/zhihu_oauth/session?state=' + encodeURIComponent(aj.state), { cache: 'no-store' });
@@ -4007,7 +4019,7 @@ async function accZhihuLogin(role) {
         }
       } catch (e) {}
     }
-    return { ok: false, why: '等了两分钟没等到授权，再试一次。' };
+    return { ok: false, why: '等了五分钟没等到授权，再点一次即可。' };
   } catch (e) {
     return { ok: false, why: '知乎登录开不了：' + (e && e.message ? e.message : '网络问题') };
   }
@@ -8094,6 +8106,15 @@ function authScreen(kind) {
     };
     $('authGo').onclick = () => act($('authGo'), true);
     $('authLogin').onclick = () => act($('authLogin'), false);
+    const zb = $('authZhihu');
+    if (zb) zb.onclick = async () => {
+      const old = zb.innerHTML;
+      go(zb); err('');
+      const r = await accZhihuLogin('elder');
+      done(zb); zb.innerHTML = old;
+      if (r && r.ok) { b.remove(); _authBox = null; return; }
+      err(r && r.why ? r.why : '知乎登录没走完，再试一次');
+    };
   } else {
     $('authGo').onclick = async () => {
       const btn = $('authGo'); go(btn); err('');
@@ -10171,7 +10192,10 @@ function showOnboard(edit) {
       if (!n) return;
       // 点「无障碍」直接把老人送到系统那页，不让他自己找
       if (k === 'acc') {
-        if (on && n.openAccessibility) {
+        /* 2026-12-07 真机反馈「点了不跳」：记忆态与系统实态脱节时（无障碍被系统
+           关了但开关显示开着），点击 toggle 成 off 就不跳。改成无条件跳——
+           点无障碍就是要去系统设置页，开/关都在那边做。 */
+        if (n.openAccessibility) {
           try { n.openAccessibility(); } catch (e) {}
           /* 2026-12-01 跨厂商：话术由原生 VendorAdapter 按厂商运行时给——
              服务伪装名是「随选朗读」，在别家 ROM 列表里不叫米粒，写死必错。 */
