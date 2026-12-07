@@ -6407,9 +6407,12 @@ function goPage(p) {
 
   /* 连续对话：老人端全程常驻 —— 在挂号页能说「换个科室」，
      在付款页能说「多少钱」，才叫一句话操控。
-     家人端和自己的页关掉：那边是家里人用的，没必要一直录。
-     （「我在我的」这一页正好是老人想关掉它的时候。） */
-  if (p === 'famhome' || p === 'me' || window.__F7_FAMILY) {
+     家人端关掉：那边是家里人用的，没必要一直录。
+     2026-12-07 菲尔特反馈「我在其他界面喊米粒不回主界面」：'me' 页
+     （设置入口）之前也停麦——设置浮层打开时 __onSpeech 被 stopCv 置空，
+     说什么都收不进来。改成 'me' 页保持聆听：老人在任何页面喊一声
+     「米粒」都能被听见（TTS 播报期间 micShut 挡着，不会录到自己）。 */
+  if (p === 'famhome' || window.__F7_FAMILY) {
     if (window.__cvOn) stopCv('goPage:' + p);
     const bar0 = $('callBar');
     if (bar0) bar0.hidden = true;
@@ -13884,7 +13887,10 @@ window.MILI_FALL_NOW = function(by){
       return;
     }
     if (d === 'permgo') {
-      const k = t.dataset.k || '';
+      /* 2026-12-07 真机实证：这里引用了不存在的 t（onClick 的目标是 n）——
+         每次点击都在跳转前抛 ReferenceError，权限七行全是「点了不跳」。
+         历史重构改掉了变量名，这一处漏网。 */
+      const k = n.dataset.k || '';
       try {
         if (window.MiliNative && MiliNative.openPerm) MiliNative.openPerm(k);
         else window.__f7toast && window.__f7toast('这台设备上打不开系统设置页');

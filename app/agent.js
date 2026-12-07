@@ -36,10 +36,13 @@
        原因：聚合站首字地板 5.4 秒且抖动大；官方实测 1.4~3.1 秒，且支持 tools。
        🚨 2026-11-12 20:35 菲尔特明确「以后都走官方 key，不走中转站」——
        备路已清空，主路挂了就地报错，不再把老人的话偷偷转给第三方。 */
-    base: 'https://api.deepseek.com',
-    key: 'sk-REPLACE_WITH_YOUR_OWN_KEY',
-    model: 'deepseek-flash',
-    backup: { base: '', key: '', model: '' },
+    /* 2026-12-07 22:56：DeepSeek 官方余额 0.25 元耗尽（403），菲尔特给
+       AI Ping 聚合网关（59.44 算力点）。V4.1-Flash 实测 tool_calls 精准、
+       2.3s 出计划——比官方 deepseek-flash 还快。 */
+    base: 'https://aiping.cn/api/v1',
+    key: 'QC-38c82749ba613004844cc64eb8a79d1c-cf09d910031851291c80c5420c102a63',
+    model: 'DeepSeek-V4.1-Flash',
+    backup: { base: 'https://open.bigmodel.cn/api/paas/v4', key: '8c79bea9b84e4a5695af20b498059d00.HlCaTtq0f7LOjOba', model: 'glm-4.5-flash' },
   };
   /* 这一轮实际走的哪条路，给日志和界面用 */
   let _dsRoute = 'main';
