@@ -2202,6 +2202,18 @@ function startCv() {
   /* 原生每一句说完都会回调这里。注意：这里不 stopListen，
      麦克风从头到尾没放手 —— 这就是「连贯」的全部。 */
   window.__onSpeech = function (txt, isFinal) {
+    /* 2026-12-07 菲尔特反馈：在其他页面喊「米粒」没反应。唤醒词是双声
+       「米粒米粒」才进通话，但单声「米粒」也应该被当成「回家」指令——
+       任何非主界面页面识别出「米粒」，关浮层回首页，不做别的解析。 */
+    try {
+      if (typeof txt === 'string' && txt.replace(/[\s，。！？、,.!?!]/g, '') === '米粒'
+          && window.S && S.page && S.page !== 'home') {
+        try { if (window.__V9_CLOSE) window.__V9_CLOSE(); } catch (e) {}
+        try { S.page = ''; goPage('home'); } catch (e) {}
+        try { say('回来了。', 2200); } catch (e) {}
+        return;
+      }
+    } catch (e) {}
     if (!txt) return;
     CALL.last = Date.now();          // 老人在出声 → 通话续命
     CALL.grace = 0;                  // 真的开口了，首轮那份额外宽限就不再需要
@@ -3098,9 +3110,12 @@ async function searchZhihu(q, count) {
     const items = j.items.slice(0, 3).map((it) => ({
       title: it.title || '',
       summary: String(it.summary || '').replace(/\s+/g, ' ').trim().slice(0, 90),
+      // 经验卡三要素：答主 / 年份 / 赞同数 + 逐字原句（证据校验：引用不改写）
       url: it.url || '',
       author: it.author || '',
       votes: it.votes || 0,
+      year: (function () { try { const t = parseInt(it.time, 10); return t > 0 ? new Date(t * 1000).getFullYear() : ''; } catch (e) { return ''; } })(),
+      quote: (String(it.summary || '').split('。')[0] || '').replace(/\s+/g, ' ').trim().slice(0, 120),
     }));
     return { items: items, query: j.query || q };
   } catch (e) {
@@ -3111,11 +3126,82 @@ async function searchZhihu(q, count) {
 }
 
 /* 把知乎结果压成老人听得懂、且不当事实的口吻。*/
+/* 经验卡播报：知乎的「人 + 亲历 + 时间沉淀」变成老人听得懂的凭据。
+   三要素逐字来自官方接口返回，缺项自动跳过——不编造（承接不自报成功纪律）。
+   逐字校验：原话用引号原样念，不合并改写，家人可点链接回原文核对。 */
+/* 经验卡卡片流（2026-12-06）：知乎结果在气泡之外渲染成三张可点卡片。
+   每张卡：答主/年份徽章/赞同数/逐字原话，点卡回原帖；
+   底部「记下来」一键生成求助草稿，同步家人端办事记录（不自动发知乎）。 */
+function showZhihuCards(r) {
+  if (!r || !r.items || !r.items.length) return;
+  try {
+    const old = $('zhihuCards'); if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'zhihuCards';
+    wrap.style.cssText = 'position:fixed;left:12px;right:12px;bottom:96px;z-index:60;'
+      + 'display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;';
+    const head = document.createElement('div');
+    head.style.cssText = 'background:#5B4DF0;color:#fff;border-radius:14px;padding:8px 12px;'
+      + 'font-size:12.5px;font-weight:600;';
+    head.textContent = '和您情况相近的人（来自知乎，点卡片看原帖）';
+    wrap.appendChild(head);
+    r.items.slice(0, 3).forEach((c) => {
+      const a = document.createElement('a');
+      a.href = c.url || 'javascript:void(0)';
+      a.target = '_blank'; a.rel = 'noreferrer';
+      /* 2026-12-07：sim-live 嵌在官网 iframe 里时，target=_blank 会被沙箱拦
+         成「点了没反应/白屏」。同源 iframe 用 window.top.open 交给顶层开新窗。 */
+      a.onclick = function (ev) {
+        try {
+          if (window.self !== window.top && c.url) { ev.preventDefault(); window.top.open(c.url, '_blank'); }
+        } catch (e) { /* 跨域时保持默认行为 */ }
+      };
+      a.style.cssText = 'background:#fff;border-radius:14px;padding:10px 12px;display:block;'
+        + 'text-decoration:none;box-shadow:0 4px 14px rgba(27,29,46,.10);';
+      a.innerHTML = '<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;">'
+        + '<span style="font-weight:600;color:#1B1D2E">答主「' + (c.author || '知乎网友') + '」</span>'
+        + (c.year ? '<span style="background:#EEEBFF;color:#5B4DF0;border-radius:99px;padding:2px 8px">' + c.year + ' 年写的</span>' : '')
+        + (c.votes ? '<span style="color:#6B6E86">' + c.votes + ' 人赞同</span>' : '')
+        + '</div>'
+        + (c.quote ? '<div style="margin-top:6px;font-size:12.5px;line-height:1.6;color:#1B1D2E">'
+          + '原话：<b>「' + c.quote + '」</b></div>' : '');
+      wrap.appendChild(a);
+    });
+    const saveBtn = document.createElement('button');
+    saveBtn.style.cssText = 'background:#fff;border:1px solid #E6E7F5;border-radius:14px;'
+      + 'padding:10px 12px;font-size:12.5px;color:#5B4DF0;font-weight:600;font-family:inherit;';
+    saveBtn.textContent = '记下来：把这个问题和结果存成草稿（给家人看，不发知乎）';
+    saveBtn.onclick = async function () {
+      saveBtn.textContent = '已存草稿，家人端看得见';
+      saveBtn.disabled = true;
+      try {
+        if (accToken() && accRole() === 'elder') {
+          await accApi('/act', {
+            body: { kind: 'zhihu_draft',
+              txt: '求助草稿：' + (r.query || '') + '（知乎经验卡已给参考，待本人确认后发布）',
+              det: 'items=' + r.items.length + ';src=' + ((r.items[0] || {}).url || '') },
+          });
+        } else {
+          S.zhihuDraft = { q: r.query || '', at: Date.now(), items: r.items.length }; save();
+        }
+      } catch (e) {}
+    };
+    wrap.appendChild(saveBtn);
+    document.body.appendChild(wrap);
+    clearTimeout(wrap._t);
+    wrap._t = setTimeout(function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 30000);
+  } catch (e) {}
+}
+
 function digestZhihu(r) {
   if (!r || !r.items || !r.items.length) return null;
   const lines = r.items.map((it, i) => {
-    const s = it.summary ? ('：' + it.summary) : '';
-    return (i + 1) + '）知乎上' + (it.author ? it.author + '说' : '有人说') + s;
+    const who = it.author ? '答主「' + it.author + '」' : '一位知乎网友';
+    const seg = [];
+    seg.push(it.year ? (i + 1) + '）这是 ' + it.year + ' 年' + who + '写的' : (i + 1) + '）这是' + who + '写的');
+    if (it.votes) seg.push(it.votes + ' 人赞同');
+    if (it.quote) seg.push('原话是：「' + it.quote + '」');
+    return seg.join('，');
   });
   return {
     text: '知乎上大家是这么聊这个的。' + lines.join('。') + '。这是别人的经验，不是大夫的话，具体还得问医生。',
@@ -3269,7 +3355,9 @@ function wireAgent() {
     searchZhihu: async (q, count) => {
       try {
         const r = await searchZhihu(q, count);
-        return digestZhihu(r);
+        const dg = digestZhihu(r);
+        try { showZhihuCards(Object.assign({}, r || {}, { query: (dg && dg.query) || q })); } catch (e) {}
+        return dg;
       } catch (e) { return null; }
     },
 
@@ -3904,6 +3992,46 @@ async function accSession() {
 }
 
 /* 登录。role 传了就认那个身份，不传让服务端自己认（同号两身份时它会回 409 + pick）。 */
+/* 知乎 OAuth 登录（2026-12-06）：系统浏览器授权 → 服务器存会话 → App 轮询换取正式 token。
+   身份由服务器侧授权会话决定，App 不声明 uid——防冒名。state 一次性，会话 10 分钟。 */
+async function accZhihuLogin(role) {
+  if (DEMO) return { ok: false, why: '演示版不登录。要看账号功能，用产品版。' };
+  try {
+    const a = await fetch(MILI_API + '/api/zhihu_oauth/authorize?json=1', { cache: 'no-store' });
+    const aj = await a.json();
+    if (!aj || !aj.state || !aj.url) return { ok: false, why: '知乎登录服务没就绪。' };
+    openExternal(aj.url);
+    say('知乎的授权页打开了。点「确认授权」后回来，我这边自动登。', 6000);
+    for (let i = 0; i < 150; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      try {
+        const sr = await fetch(MILI_API + '/api/zhihu_oauth/session?state=' + encodeURIComponent(aj.state), { cache: 'no-store' });
+        const sj = await sr.json();
+        if (sj && sj.ready && sj.profile) {
+          const lr = await accApi('/auth/zhihu', { body: { state: aj.state, role: role }, tok: '' });
+          if (!lr.ok) return { ok: false, why: lr.why || '登录交换失败。' };
+          S.accToken = lr.token || '';
+          S.famToken = ''; S.elderToken = '';
+          S.accRole = lr.role || role;
+          S.accPhone = (lr.user && lr.user.phone) || '';
+          S.mePhone = S.accPhone;
+          S.accName = (lr.user && lr.user.name) || '';
+          S.famName = S.accRole === 'fam' ? S.accName : '';
+          save();
+          ACC.user = lr.user || null;
+          try { famCardReset(); } catch (e) {}
+          if (S.accRole === 'elder') pullMeds().catch(function () {});
+          say('知乎账号连上了，「' + S.accName + '」。', 5000);
+          return { ok: true, user: lr.user, role: S.accRole };
+        }
+      } catch (e) {}
+    }
+    return { ok: false, why: '等了五分钟没等到授权，再点一次即可。' };
+  } catch (e) {
+    return { ok: false, why: '知乎登录开不了：' + (e && e.message ? e.message : '网络问题') };
+  }
+}
+
 async function accLogin(phone, pwd, role) {
   if (DEMO) return { ok: false, why: '演示版不登录。要看账号功能，用产品版。' };
   phone = String(phone || '').replace(/\D/g, '');
@@ -6286,9 +6414,12 @@ function goPage(p) {
 
   /* 连续对话：老人端全程常驻 —— 在挂号页能说「换个科室」，
      在付款页能说「多少钱」，才叫一句话操控。
-     家人端和自己的页关掉：那边是家里人用的，没必要一直录。
-     （「我在我的」这一页正好是老人想关掉它的时候。） */
-  if (p === 'famhome' || p === 'me' || window.__F7_FAMILY) {
+     家人端关掉：那边是家里人用的，没必要一直录。
+     2026-12-07 菲尔特反馈「我在其他界面喊米粒不回主界面」：'me' 页
+     （设置入口）之前也停麦——设置浮层打开时 __onSpeech 被 stopCv 置空，
+     说什么都收不进来。改成 'me' 页保持聆听：老人在任何页面喊一声
+     「米粒」都能被听见（TTS 播报期间 micShut 挡着，不会录到自己）。 */
+  if (p === 'famhome' || window.__F7_FAMILY) {
     if (window.__cvOn) stopCv('goPage:' + p);
     const bar0 = $('callBar');
     if (bar0) bar0.hidden = true;
@@ -7955,9 +8086,12 @@ function authScreen(kind) {
     + 'border-radius:16px;padding:16px;font-size:17px;font-weight:700;font-family:inherit">'
     + (elder ? '注册并登录' : '连上老人端') + '</button>'
     + (elder
-        ? '<button id="authLogin" style="width:100%;background:#fff;color:#5B4DF0;'
+        ? '<button id="authZhihu" style="width:100%;background:#fff;color:#1B1D2E;'
         + 'border:1px solid #E6E7F5;border-radius:16px;padding:14px;font-size:16px;'
-        + 'font-weight:600;margin-top:10px;font-family:inherit">已经有账号了，直接登录</button>'
+        + 'font-weight:600;margin-top:10px;font-family:inherit">用知乎账号登录（推荐，免注册）</button>'
+        + '<button id="authLogin" style="width:100%;background:#fff;color:#5B4DF0;'
+        + 'border:1px solid #E6E7F5;border-radius:16px;padding:14px;font-size:15px;'
+        + 'margin-top:10px;font-family:inherit">用手机号和密码登录</button>'
         : '')
     + '<button id="authBack" style="width:100%;background:transparent;color:#6B6E86;'
     + 'border:0;padding:14px;font-size:15px;margin-top:6px;font-family:inherit">换一端</button>'
@@ -7982,6 +8116,15 @@ function authScreen(kind) {
     };
     $('authGo').onclick = () => act($('authGo'), true);
     $('authLogin').onclick = () => act($('authLogin'), false);
+    const zb = $('authZhihu');
+    if (zb) zb.onclick = async () => {
+      const old = zb.innerHTML;
+      go(zb); err('');
+      const r = await accZhihuLogin('elder');
+      done(zb); zb.innerHTML = old;
+      if (r && r.ok) { b.remove(); _authBox = null; return; }
+      err(r && r.why ? r.why : '知乎登录没走完，再试一次');
+    };
   } else {
     $('authGo').onclick = async () => {
       const btn = $('authGo'); go(btn); err('');
@@ -8916,7 +9059,8 @@ function renderFamOverview() {
       sub = '这台手机现在登的是老人号'
         + (S.me ? '（' + S.me + '）' : '')
         + '。家人端看的是家属那一侧的数据，得换成家人的号登一次。';
-      act = '<button class="act-btn ghost" id="famGoLogin" style="width:100%;margin-top:10px">用家人号登录</button>';
+      act = '<button class="act-btn ghost" id="famGoLogin" style="width:100%;margin-top:10px">用家人号登录</button>'
+           + '<button class="act-btn ghost" id="famZhihuLogin" style="width:100%;margin-top:10px">用知乎账号登录家人端</button>';
     } else if (d && d.why === 'not_bound') {
       ttl = '还没跟老人配对。';
       sub = '生成一个配对码，让老人填一次，这里就有东西了。';
@@ -8929,6 +9073,17 @@ function renderFamOverview() {
       + '<p class="famsub">' + esc(sub) + '</p>'
       + act
       + '</div>';
+    const zg = $('famZhihuLogin');
+    if (zg) {
+      zg.onclick = async () => {
+        const old = zg.innerHTML;
+        zg.innerHTML = '正在打开知乎授权…'; zg.disabled = true;
+        const r = await accZhihuLogin('fam');
+        zg.innerHTML = old; zg.disabled = false;
+        if (r && r.ok) { goPage('home'); return; }
+        say(r && r.why ? r.why : '知乎登录没走完，再试一次。', 6000);
+      };
+    }
     const g = $('famGoLogin');
     if (g) {
       g.onclick = () => {
@@ -10047,7 +10202,10 @@ function showOnboard(edit) {
       if (!n) return;
       // 点「无障碍」直接把老人送到系统那页，不让他自己找
       if (k === 'acc') {
-        if (on && n.openAccessibility) {
+        /* 2026-12-07 真机反馈「点了不跳」：记忆态与系统实态脱节时（无障碍被系统
+           关了但开关显示开着），点击 toggle 成 off 就不跳。改成无条件跳——
+           点无障碍就是要去系统设置页，开/关都在那边做。 */
+        if (n.openAccessibility) {
           try { n.openAccessibility(); } catch (e) {}
           /* 2026-12-01 跨厂商：话术由原生 VendorAdapter 按厂商运行时给——
              服务伪装名是「随选朗读」，在别家 ROM 列表里不叫米粒，写死必错。 */
@@ -13736,7 +13894,10 @@ window.MILI_FALL_NOW = function(by){
       return;
     }
     if (d === 'permgo') {
-      const k = t.dataset.k || '';
+      /* 2026-12-07 真机实证：这里引用了不存在的 t（onClick 的目标是 n）——
+         每次点击都在跳转前抛 ReferenceError，权限七行全是「点了不跳」。
+         历史重构改掉了变量名，这一处漏网。 */
+      const k = n.dataset.k || '';
       try {
         if (window.MiliNative && MiliNative.openPerm) MiliNative.openPerm(k);
         else window.__f7toast && window.__f7toast('这台设备上打不开系统设置页');

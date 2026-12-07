@@ -192,7 +192,17 @@ def exchange_code(params):
         # 存会话供 App 轮询（App 端不持有 app_key，token 交换只在后端）
         if returned_state:
             _SESSION[returned_state] = {"profile": user, "token": str(token), "ts": time.time()}
-        return _json(200, {"ok": True, "user": user})
+        # 浏览器侧显示成功页并自动跳回米粒 App（mili:// 深链，Manifest 已注册）
+        who = str(user.get("name") or "").strip() or "知乎账号"
+        html = ("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                "<body style='font-family:system-ui;background:#F4F5FF;text-align:center;padding-top:38vh'>"
+                "<div style='font-size:22px;font-weight:700;color:#1B1D2E'>授权成功 ✓</div>"
+                "<div style='margin-top:10px;font-size:15px;color:#6B6E86'>已登录 " + who +
+                "，正在返回米粒…</div>"
+                "<div style='margin-top:18px;font-size:13px;color:#9AA0B5'>若没有自动返回，请手动切回米粒 App</div>"
+                "<script>setTimeout(function(){location.href='mili://oauth?ok=1';},1200);</script>"
+                "</body>")
+        return 200, html.encode("utf-8"), "text/html; charset=utf-8"
     except urllib.error.HTTPError as e:
         try:
             j = json.loads(e.read().decode("utf-8", "replace"))

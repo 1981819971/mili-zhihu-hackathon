@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07101f" />
+    <meta
+      name="description"
+      content="知乎黑客松 S3 湾区共创季参赛指南：报名、组队、提交作品、评审与决赛流程。"
+    />
+    <meta property="og:title" content="知乎黑客松 S3 · 湾区共创季" />
+    <meta
+      property="og:description"
+      content="代码连接城市 创意点亮湾区。查看完整赛程、参赛指南与最新通知。"
+    />
+    <title>知乎黑客松 S3 · 湾区共创季</title>
+    <link rel="icon" href="/assets/zhihu-hackathon-logo.png" type="image/png" />
+    <style>html, body { background: #07101f; }</style>
+    <link rel="stylesheet" href="/styles.css?v=69" />
+    <link rel="stylesheet" href="/theme.css?v=6" />
+  </head>
+  <body class="intro-active">
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <section class="intro" id="intro" aria-label="知乎黑客松 S3 前言">
+      <div class="intro-atmosphere" aria-hidden="true">
+        <div class="intro-photo" id="intro-photo"></div>
+      </div>
+
+      <nav class="intro-nav" aria-label="首屏导航">
+        <a class="brand brand-light" href="/" aria-label="知乎黑客松首页">
+          <span class="brand-mark" aria-hidden="true">
+            <img src="/assets/zhihu-hackathon-logo.png" alt="" />
+          </span>
+          <span class="brand-copy">
+            <strong>知乎黑客松</strong>
+            <small>ZHIHU HACKATHON</small>
+          </span>
+        </a>
+        <div class="intro-nav-right">
+          <span class="season-chip">S3 · 湾区共创季</span>
+          <button class="nav-support-link" type="button" data-open-support>技术支持</button>
+        </div>
+      </nav>
+
+      <div class="intro-content">
+        <div class="intro-copy">
+          <div class="intro-eyebrow reveal-item">
+            <span class="eyebrow-line"></span>
+            <span id="landing-eyebrow">ZHIHU HACKATHON · SEASON 03</span>
+          </div>
+          <h1 class="intro-title reveal-item">
+            <span id="landing-title">知乎黑客松</span>
+            <em id="landing-accent">湾区共创季</em>
+          </h1>
+
+          <div class="intro-actions reveal-item">
+            <button class="enter-button" id="enter-site" type="button">
+              <span id="enter-label">进入赛事指南</span>
+              <span class="enter-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none">
+                  <path d="M4 10h11M11 5l5 5-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+            </button>
+            <span class="intro-date" id="landing-date">2026 · 湾区</span>
+          </div>
+        </div>
+
+        <aside class="preface reveal-item" aria-label="赛事前言">
+          <p class="preface-lead" id="preface-lead">立足真实场景，让青年的 AI 创意持续生长</p>
+          <p class="preface-audience" id="preface-audience">面向全球青年开发者，在这里，让你的创意被看见。</p>
+          <div class="preface-copy" id="preface-copy">
+            <p>知乎诞生之初，便相信知识的价值不止在于信息的流转，更来自人与人围绕真实问题展开的思辨与共创。十余年来，我们搭建起开放的讨论土壤，沉淀出中文互联网独有的知识社区生态。从 S1 AI 脑洞实验室，到 S2 校园新锐季，前两季黑客松见证了大量青年开发者将现实观察转化为可验证的 AI 方案。这也启发我们发问：当限时开发不再只是单次竞赛，而是一套长期运转的共创机制，青年开发者的想法能够获得怎样更长的生长周期？当知乎的开放能力走出北京，对接各地本土的产业与校园土壤，不同地域的青年视角，又会为 AI 创新带来哪些不一样的解法？</p>
+            <p><strong>这就是「知乎黑客松 S3｜湾区共创季」诞生的初衷。</strong></p>
+            <p>我们无意追捧流于概念的技术噱头，更关心一个实在的命题：<strong>青年开发者能否依托真实的现实场景，打磨出具备落地潜力、能够解决具体问题的 AI 作品。</strong></p>
+            <p>从北京走向粤港澳大湾区，S3 是知乎黑客松向外延展的全新起点。往后我们会把<strong>「知乎黑客松」</strong>带到更多城市，来自各地的优秀开发者，也将拥有彼此相遇、同台切磋的契机。那些在黑客松现场诞生的原型，也期待能够跳出赛场继续迭代打磨，有机会接入真实的产品场景，被更多真实用户所看见。</p>
+            <p>无论你深耕技术、产品、设计、内容创作，抑或只是对现实问题足够敏感、对创造满怀热忱，我们都期待在这里与你相遇。</p>
+            <p>本季知乎黑客松落地大湾区，我们希望将知乎真实的社区场景、AI 开放能力交到青年开发者手中，让更多年轻人完成一次立足现实土壤、面向真实产品场景的创造。</p>
+          </div>
+        </aside>
+      </div>
+
+      <button class="scroll-cue" id="scroll-cue" type="button" aria-label="向下滑动进入赛事指南">
+        <span id="scroll-label">向下滑动，开始探索</span>
+        <span class="scroll-track"><i></i></span>
+      </button>
+
+      <div class="intro-corner" aria-hidden="true">
+        <span>22°15′N</span>
+        <span>114°10′E</span>
+      </div>
+    </section>
+
+    <div class="site-shell" id="site-shell">
+      <div class="announcement-bar">
+        <div class="announcement-inner">
+          <span class="live-dot"></span>
+          <span class="announcement-label">赛事更新</span>
+          <p id="announcement-text">S3 湾区共创季即将开启。</p>
+          <span class="announcement-date" id="updated-date"></span>
+        </div>
+      </div>
+
+      <header class="site-header" id="site-header">
+        <div class="header-inner">
+          <a class="brand brand-dark" href="#intro" data-return-intro aria-label="回到赛事首页">
+            <span class="brand-mark" aria-hidden="true"><img src="/assets/zhihu-hackathon-logo.png" alt="" /></span>
+            <span class="brand-copy">
+              <strong>知乎黑客松</strong>
+              <small>S3 · 湾区共创季</small>
+            </span>
+          </a>
+          <nav class="main-nav" aria-label="页面导航">
+            <a href="#journey">赛事流程</a>
+            <a href="#tracks">赛道方向</a>
+            <a href="#guides">参赛指南</a>
+            <a href="#campus">校园宣讲</a>
+            <a href="#awards">奖金权益</a>
+            <a href="#faq">常见问题</a>
+          </nav>
+          <div class="header-actions">
+            <button class="support-trigger" type="button" data-open-support>
+              <span>技术支持</span>
+            </button>
+            <button class="search-trigger" id="search-trigger" type="button" aria-label="搜索赛事指南">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="8.8" cy="8.8" r="5.3" stroke="currentColor" stroke-width="1.4" />
+                <path d="m13 13 3.2 3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+              <span>搜索</span>
+              <kbd>⌘ K</kbd>
+            </button>
+            <a class="header-cta" id="registration-link" href="https://www.zhihu.com/hackathon/register?activity_code=zhihu_hackathon_2026_p3" target="_blank" rel="noopener noreferrer">报名入口</a>
+            <button class="mobile-menu-button" id="mobile-menu-button" type="button" aria-label="打开导航" aria-expanded="false">
+              <span></span><span></span>
+            </button>
+          </div>
+        </div>
+        <div class="mobile-menu" id="mobile-menu">
+          <a href="#journey">赛事流程</a>
+          <a href="#tracks">赛道方向</a>
+          <a href="#guides">参赛指南</a>
+          <a href="#campus">校园宣讲</a>
+          <a href="#awards">奖金权益</a>
+          <a href="#faq">常见问题</a>
+          <button type="button" data-open-support>技术支持</button>
+        </div>
+      </header>
+
+      <main id="main">
+        <section class="journey section-pad" id="journey">
+          <div class="section-shell">
+            <div class="section-heading reveal-on-scroll">
+              <div>
+                <div class="section-kicker">
+                  <span class="kicker-number">01</span>
+                  <span>YOUR JOURNEY</span>
+                </div>
+                <h2>赛事流程</h2>
+              </div>
+            </div>
+
+            <div class="journey-layout journey-single">
+              <div class="journey-rail" id="journey-rail" aria-label="赛事流程"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tracks section-pad" id="tracks">
+          <div class="section-shell">
+            <div class="section-heading reveal-on-scroll">
+              <div>
+                <div class="section-kicker">
+                  <span class="kicker-number">02</span>
+                  <span>THREE TRACKS</span>
+                </div>
+                <h2 id="track-title">三大专属主题，释放无限可能</h2>
+              </div>
+            </div>
+            <p class="track-intro reveal-on-scroll" id="track-intro"></p>
+            <div class="track-grid" id="track-grid"></div>
+            <p class="track-note reveal-on-scroll">技术栈、框架与底层大模型不限。项目提交时请选择一条与主题相关的赛道。</p>
+          </div>
+        </section>
+
+        <section class="guides section-pad" id="guides">
+          <div class="section-shell">
+            <div class="section-heading reveal-on-scroll">
+              <div>
+                <div class="section-kicker">
+                  <span class="kicker-number">03</span>
+                  <span>PARTICIPANT GUIDE</span>
+                </div>
+                <h2>参赛指南</h2>
+              </div>
+            </div>
+            <div class="guide-grid" id="guide-grid"></div>
+          </div>
+        </section>
+
+        <section class="campus section-pad" id="campus">
+          <div class="section-shell">
+            <div class="section-heading reveal-on-scroll">
+              <div>
+                <div class="section-kicker">
+                  <span class="kicker-number">04</span>
+                  <span>MEET US ON CAMPUS</span>
+                </div>
+                <h2>校园宣讲</h2>
+              </div>
+            </div>
+            <div class="campus-events" id="campus-events"></div>
+            <p class="campus-note" id="campus-note"></p>
+          </div>
+        </section>
+
+        <section class="awards section-pad" id="awards">
+          <div class="section-shell">
+            <div class="section-heading reveal-on-scroll">
+              <div>
+                <div class="section-kicker">
+                  <span class="kicker-number">05</span>
+                  <span>REWARDS & BENEFITS</span>
+                </div>
+                <h2 id="awards-title">奖金权益</h2>
+              </div>
+            </div>
+            <div class="award-benefits reveal-on-scroll">
+              <span class="mini-label">BENEFITS / 参赛权益</span>
+              <ul id="award-benefits"></ul>
+            </div>
+            <div class="awards-total reveal-on-scroll">
+              <span>总奖金池</span>
+              <strong id="awards-pool">¥120,000</strong>
+            </div>
+            <div class="awards-layout reveal-on-scroll">
+              <section class="award-panel">
+                <h3>终极黑客奖</h3>
+                <table class="award-table">
+                  <thead><tr><th>奖项</th><th>名额</th><th>奖金</th></tr></thead>
+                  <tbody id="awards-main"></tbody>
+                </table>
+              </section>
+              <section class="award-panel">
+                <h3>主题单项奖</h3>
+                <table class="award-table">
+                  <thead><tr><th>奖项</th><th>名额</th><th>奖金</th></tr></thead>
+                  <tbody id="special-awards-list"></tbody>
+                </table>
+              </section>
+              <section class="award-panel">
+                <h3>校内合作奖</h3>
+                <table class="award-table">
+                  <thead><tr><th>奖项</th><th>名额</th><th>奖金</th></tr></thead>
+                  <tbody id="campus-awards-list"></tbody>
+                </table>
+              </section>
+            </div>
+            <p class="awards-note reveal-on-scroll" id="awards-note"></p>
+          </div>
+        </section>
+
+        <section class="faq section-pad" id="faq">
+          <div class="section-shell faq-layout">
+            <div class="faq-intro reveal-on-scroll">
+              <div class="section-kicker">
+                <span class="kicker-number">06</span>
+                <span>FAQ</span>
+              </div>
+              <h2>还有疑问？<br /><em>从这里开始。</em></h2>
+              <p>没有找到答案时，可以搜索整份指南，或联系赛事团队。</p>
+              <button type="button" class="button button-ghost" id="faq-search-button">搜索全部内容</button>
+            </div>
+            <div class="faq-list reveal-on-scroll" id="faq-list"></div>
+          </div>
+        </section>
+
+        <section class="contact" id="contact">
+          <img class="contact-background" id="contact-background" alt="" aria-hidden="true" hidden />
+          <div class="contact-fog" aria-hidden="true"></div>
+          <div class="contact-glow" aria-hidden="true"></div>
+          <div class="section-shell contact-inner">
+            <div class="contact-mark" aria-hidden="true"><img src="/assets/zhihu-hackathon-logo-dark-bg.svg" alt="" /></div>
+            <p class="contact-kicker">READY TO CREATE?</p>
+            <h2 id="footer-slogan">代码连接城市<br />创意点亮湾区</h2>
+            <div class="contact-actions">
+              <a class="button button-light" id="footer-registration-link" href="https://www.zhihu.com/hackathon/register?activity_code=zhihu_hackathon_2026_p3" target="_blank" rel="noopener noreferrer">报名入口</a>
+              <button class="button button-light" id="official-assistant-button" type="button" data-open-assistant>添加官方小助手</button>
+            </div>
+            <button class="contact-assistant-qr" type="button" data-open-assistant aria-label="放大查看官方小助手二维码">
+              <img id="contact-assistant-image" src="/assets/official-assistant-qr.png" alt="知乎黑客松官方小助手二维码" />
+              <span>微信扫码添加官方小助手</span>
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <div class="section-shell footer-inner">
+          <a class="brand brand-dark compact" href="#intro" data-return-intro>
+            <span class="brand-mark" aria-hidden="true"><img src="/assets/zhihu-hackathon-logo.png" alt="" /></span>
+            <span class="brand-copy">
+              <strong>知乎黑客松</strong>
+              <small id="footer-note">知乎黑客松 S3 · 湾区共创季</small>
+            </span>
+          </a>
+          <div class="footer-meta">
+            <span>© 2026 ZHIHU HACKATHON</span>
+            <span id="footer-updated"></span>
+          </div>
+          <div class="footer-links">
+            <a href="#intro" data-return-intro>回到顶部</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <dialog class="command-dialog" id="search-dialog" aria-labelledby="search-title">
+      <div class="command-box">
+        <div class="command-head">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="8.8" cy="8.8" r="5.3" stroke="currentColor" stroke-width="1.4" />
+            <path d="m13 13 3.2 3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+          <input id="command-input" type="search" placeholder="搜索赛事流程、规则或常见问题…" autocomplete="off" enterkeyhint="go" />
+          <button type="button" class="command-close" id="command-close" aria-label="关闭搜索">ESC</button>
+        </div>
+        <div class="command-body">
+          <p class="command-label" id="search-title">快速查找</p>
+          <div class="command-results" id="command-results"></div>
+        </div>
+        <div class="command-foot">
+          <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+          <span><kbd>↵</kbd> 打开</span>
+          <span><kbd>ESC</kbd> 关闭</span>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="detail-dialog" id="detail-dialog" aria-labelledby="detail-title">
+      <div class="detail-shell">
+        <div class="detail-top">
+          <div class="detail-meta">
+            <span id="detail-kicker">PARTICIPANT GUIDE</span>
+            <span class="detail-index" id="detail-index">01</span>
+          </div>
+          <button class="dialog-close" id="detail-close" type="button" aria-label="关闭详情">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div class="detail-body">
+          <div class="detail-heading">
+            <span class="detail-status" id="detail-status"></span>
+            <h2 id="detail-title"></h2>
+            <p id="detail-summary"></p>
+          </div>
+          <div class="detail-content" id="detail-content"></div>
+        </div>
+        <div class="detail-footer" id="detail-footer"></div>
+      </div>
+    </dialog>
+
+    <dialog class="support-dialog" id="support-dialog" aria-labelledby="support-title">
+      <div class="support-shell">
+        <header class="support-top">
+          <div>
+            <span class="support-kicker" id="support-kicker">TECH SUPPORT</span>
+            <h2 id="support-title">技术支持</h2>
+          </div>
+          <button class="dialog-close" id="support-close" type="button" aria-label="关闭技术支持">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+          </button>
+        </header>
+        <div class="support-scroll">
+          <div class="support-primary-grid">
+            <article class="support-mini-card support-mini-guide">
+              <div class="support-mini-top">
+                <span class="support-mini-symbol support-mini-character" aria-hidden="true">
+                  <img src="/assets/kanshan-support-guide.png" alt="" />
+                </span>
+                <div>
+                  <span class="mini-label">TECHNICAL GUIDE</span>
+                  <h3 id="support-platform-title">技术指南（必读）</h3>
+                </div>
+              </div>
+              <p id="support-platform-desc" class="support-mini-description"></p>
+              <a class="support-mini-action" id="support-platform-link" href="https://rcnmkynuc7as.feishu.cn/wiki/WrJswoU8EiFbkzkzSuWcl9iDnom" target="_blank" rel="noopener noreferrer">
+                <span id="support-platform-action">阅读技术指南</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            </article>
+
+            <article class="support-mini-card support-mini-token">
+              <div class="support-mini-top">
+                <span class="support-mini-symbol support-mini-character" aria-hidden="true">
+                  <img src="/assets/kanshan-support-token.png" alt="" />
+                </span>
+                <div>
+                  <span class="mini-label">CREATION SUPPORT</span>
+                  <h3 id="support-token-title">创作支持</h3>
+                </div>
+              </div>
+              <p id="support-token-desc" class="support-mini-description"></p>
+              <a class="support-mini-action" id="support-token-link" href="https://kstation-token.event.zhihu.com/" target="_blank" rel="noopener noreferrer">
+                <span id="support-token-action">Token 领取</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            </article>
+
+            <article class="support-mini-card support-mini-ip">
+              <div class="support-mini-top">
+                <span class="support-mini-symbol support-mini-image">
+                  <img id="support-ip-image" src="/assets/liu-kanshan.png" alt="" />
+                </span>
+                <div>
+                  <span class="mini-label">OFFICIAL IP</span>
+                  <h3 id="support-ip-title">刘看山 IP 素材</h3>
+                </div>
+              </div>
+              <p id="support-ip-desc" class="support-mini-description"></p>
+              <a class="support-mini-action" id="support-ip-download" href="/assets/kanshan-three-views.zip" download>
+                <span>三视图素材</span>
+                <span aria-hidden="true">↓</span>
+              </a>
+            </article>
+
+            <article class="support-mini-card support-mini-skill">
+              <div class="support-mini-top">
+                <span class="support-mini-symbol support-mini-code" aria-hidden="true">&lt;/&gt;</span>
+                <div>
+                  <span class="mini-label">DEVELOPER SKILL</span>
+                  <h3 id="support-skill-title">黑客松官方 Skill</h3>
+                </div>
+              </div>
+              <p id="support-skill-desc" class="support-mini-description"></p>
+              <a class="support-mini-action" id="support-skill-download" href="https://developer-cdn.zhihu.com/zhihu-cli/releases/stable/skill/zhihu-cli-skill.zip" target="_blank" rel="noopener noreferrer">
+                <span>下载官方 Skill</span>
+                <span aria-hidden="true">↓</span>
+              </a>
+            </article>
+          </div>
+          <section class="support-apis">
+            <div class="support-section-title">
+              <div>
+                <span>OPEN CAPABILITIES</span>
+                <h3>四类知乎开放能力</h3>
+              </div>
+              <p id="support-api-note"></p>
+            </div>
+            <div class="api-grid" id="support-api-grid"></div>
+          </section>
+          <section class="api-notice" aria-labelledby="api-notice-title">
+            <span class="mini-label">IMPORTANT</span>
+            <h3 id="api-notice-title">接口调用说明</h3>
+            <p class="api-notice-lead" id="api-notice-lead">温馨提示：</p>
+            <p id="api-notice-warning"></p>
+            <p id="api-notice-condition"></p>
+            <ol id="api-notice-measures"></ol>
+            <p class="api-notice-closing" id="api-notice-closing"></p>
+          </section>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="assistant-dialog" id="assistant-dialog" aria-labelledby="assistant-title">
+      <div class="assistant-shell">
+        <button class="dialog-close assistant-close" id="assistant-close" type="button" aria-label="关闭官方小助手二维码">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </button>
+        <span class="mini-label">OFFICIAL ASSISTANT</span>
+        <h2 id="assistant-title">添加官方小助手</h2>
+        <div class="assistant-qr-frame">
+          <img id="assistant-image" src="/assets/official-assistant-qr.png" alt="知乎黑客松官方小助手二维码" />
+        </div>
+        <p>使用微信扫码，添加知乎黑客松官方小助手。</p>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite">
+      <i></i><span></span>
+    </div>
+
+    <script type="module" src="/app.js?v=55"></script>
+  </body>
+</html>

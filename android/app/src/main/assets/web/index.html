@@ -1522,7 +1522,6 @@ window.__MODE = window.__MODE ||
 
   /* ?goto= 直达时是弹层嵌入，不再弹「按住说话」提示，免得盖住内容 */
   if (!(new URLSearchParams(location.search).get('goto') || '')) {
-    setTimeout(function(){ show('按住「说话」，或者点屏幕上的按钮试试', 5200); }, 1800);
   }
 })();
 </script>
