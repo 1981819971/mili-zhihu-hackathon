@@ -36,7 +36,9 @@ public class Doubao {
     private static final String URL = "wss://openspeech.bytedance.com/api/v3/tts/bidirection";
     private static final String RESOURCE = "seed-tts-2.0";
     /* 2026-11-06 菲尔特在豆包语音控制台「API Key 管理」建的 */
-    private static final String KEY = "aa9030d2-b42b-4056-9545-25a4cf9a7c51";
+    /* 2026-12-07 22:50：旧钥匙（aa9030d2）额度耗尽 403，火山控制台新建并开通
+     语音合成 2.0（20000 字符）/语音合成 3.0/流式语音识别 2.0（20 小时）。 */
+    private static final String KEY = "6adc8206-6147-4052-ae7b-e0cfcb047ecc";
 
     /* 音色：童声。基频实测 348Hz，六个候选里最高（成人女声约 200Hz，童声 300Hz 以上）。 */
     public static volatile String voice = "zh_male_naiqimengwa_uranus_bigtts";

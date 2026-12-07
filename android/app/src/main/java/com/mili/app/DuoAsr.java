@@ -44,7 +44,9 @@ public class DuoAsr {
     private static final String RES = "volc.seedasr.sauc.duration";
     /* 2026-11-12 20:44：菲尔特在火山控制台开通了「流式语音识别大模型」，
        本钥匙握手 101，与 TTS 共用同一把，旧钥匙已彻底停用。 */
-    private static final String KEY = "aa9030d2-b42b-4056-9545-25a4cf9a7c51";
+    /* 2026-12-07 22:50：旧钥匙（aa9030d2）额度耗尽 403，火山控制台新建并开通
+     语音合成 2.0（20000 字符）/语音合成 3.0/流式语音识别 2.0（20 小时）。 */
+    private static final String KEY = "6adc8206-6147-4052-ae7b-e0cfcb047ecc";
 
     private static final int SR = 16000;
     private static final int CHUNK = 1600;          // 100ms @16k/16bit/mono = 3200 字节
