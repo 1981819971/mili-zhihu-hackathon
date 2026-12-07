@@ -3149,6 +3149,13 @@ function showZhihuCards(r) {
       const a = document.createElement('a');
       a.href = c.url || 'javascript:void(0)';
       a.target = '_blank'; a.rel = 'noreferrer';
+      /* 2026-12-07：sim-live 嵌在官网 iframe 里时，target=_blank 会被沙箱拦
+         成「点了没反应/白屏」。同源 iframe 用 window.top.open 交给顶层开新窗。 */
+      a.onclick = function (ev) {
+        try {
+          if (window.self !== window.top && c.url) { ev.preventDefault(); window.top.open(c.url, '_blank'); }
+        } catch (e) { /* 跨域时保持默认行为 */ }
+      };
       a.style.cssText = 'background:#fff;border-radius:14px;padding:10px 12px;display:block;'
         + 'text-decoration:none;box-shadow:0 4px 14px rgba(27,29,46,.10);';
       a.innerHTML = '<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;">'

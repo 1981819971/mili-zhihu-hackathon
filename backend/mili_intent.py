@@ -245,6 +245,7 @@ def intent(body: IntentIn):
         "tool_choice": "auto",
         "temperature": 0.2,
         "max_tokens": 600,
+        "reasoning": {"enabled": False},   # 2026-12-07：关思考链，2.3s→1.2s 出 tool_calls
     }
     try:
         resp = _post(DS_BASE + "/chat/completions", payload,

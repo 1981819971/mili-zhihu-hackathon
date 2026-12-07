@@ -929,6 +929,10 @@
         stream: true,
         temperature: opts.temperature === undefined ? CFG.temperature : opts.temperature,
         max_tokens: opts.maxTokens || CFG.maxTokens,
+        /* 2026-12-07：AI Ping 的 V4.1-Flash 默认带思考链（拖慢 1s+）。
+           实测 reasoning.enabled=false → 2.3s→1.2s 出 tool_calls，且工具解析正确。
+           其他网关/官方端点不识别该字段时会被忽略，无害。 */
+        reasoning: { enabled: false },
         signal: ctrl.signal,
       };
       /* hy3 是 onlyReasoning 模型：思维链和正文共用 max_tokens。

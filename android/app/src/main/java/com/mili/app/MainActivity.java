@@ -1008,6 +1008,10 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         try { MilService.setAppForeground(true); } catch (Throwable ignored) {}
+        /* 🚨 2026-12-07 每次回前台必查无障碍：MIUI 冻结 MilService 时 ticker
+           一起死，没人写回 → 无障碍静默消失（真机实态 0）。App 在前台
+           （WRITE_SECURE_SETTINGS 已 grant）自己就能写回，不等后台心跳。 */
+        try { A11yKeeper.check(this); } catch (Throwable ignored) {}
         /* 从系统设置页回来才复查；引导窗口过了就别再抢界面 */
         if (guideArmed) {
             new android.os.Handler(getMainLooper()).postDelayed(() -> autoGuidePerms(), 800);
