@@ -665,6 +665,8 @@ public class WxFlow {
 
     private void finish(boolean ok) {
         running = false;
+        /* 2026-12-07：办完（成/败）横幅立即收起——菲尔特「办完立马就关闭」。 */
+        TaskBanner.hide();
         try {
             sp().edit().putInt(ok ? "done" : "fail",
                     sp().getInt(ok ? "done" : "fail", 0) + 1).apply();

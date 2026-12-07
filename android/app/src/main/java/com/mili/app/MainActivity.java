@@ -1446,6 +1446,28 @@ public class MainActivity extends Activity {
 
     /** 结果回给网页 */
     private void emit(final String text, final boolean isFinal) {
+        /* 🚨 2026-12-07：单声「米粒」在原生直接处理——App 被压在微信/桌面底下时
+            网页层的 __onAsr 也可能没绑上，这里先自己把米粒拉回前台再播提示，
+            不依赖网页是否活着。 */
+        try {
+            if (isFinal && text != null && text.replace("[\s，。！？、,.!?!]", "").trim().equals("米粒")) {
+                String norm = text.replace("，", "").replace("。", "").replace("！", "")
+                        .replace("？", "").replace("、", "").replace("，", "").trim();
+                if (norm.equals("米粒")) {
+                    ui.post(new Runnable() { @Override public void run() {
+                        try {
+                            Intent i = new Intent(MainActivity.this, MainActivity.class);
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                            startActivity(i);
+                        } catch (Throwable ignored) {}
+                    }});
+                    ui.postDelayed(new Runnable() { @Override public void run() {
+                        try { speakOut("回来了。", false); } catch (Throwable ignored) {}
+                    }}, 900);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {}
         ui.post(new Runnable() {
             @Override public void run() {
                 if (web == null) return;

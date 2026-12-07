@@ -3656,6 +3656,7 @@ function pruneSkills() {
 }
 
 async function agentSay(text, quiet, opts) {
+  try { hideTaskBanner(); } catch (e) {}   /* 办完（开始播报结果）横幅立即收起 */
   wireAgent();
   const memoryGeneration = window.MILI_STORE ? window.MILI_STORE.clearedAt() : 0;
   if (!window.MILI_AGENT || !window.MILI_AGENT.ready()) return null;

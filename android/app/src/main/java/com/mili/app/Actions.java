@@ -307,6 +307,13 @@ public class Actions {
 
             // 把任务交给无障碍服务，由它一步步点（text = 消息正文 / 红包金额）
             boolean started = MiliAccessibilityService.task(who, what, text);
+            if (started) {
+                /* 2026-12-07：办事横幅必须浮在微信上面（网页横幅被前台 App 盖住）。
+                   「女儿→李昌洪」盲点教训之后，这个提示是安全性的组成部分。 */
+                TaskBanner.show(ctx, "米粒正在帮您办事",
+                        "正在微信里" + ("video".equals(what) ? "打视频" : "call".equals(what) ? "打语音" : "办事")
+                        + "，请不要动屏幕");
+            }
             if (!started) {
                 WxFlow f = MiliAccessibilityService.wx();
                 String why = f == null ? "" : f.lastRefuse;
