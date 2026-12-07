@@ -2632,6 +2632,23 @@ function onWake() {
 }
 
 /* 你说完一句，就记一下最近说了什么 */
+/* 2026-12-07 总路由：原生 DuoAsr 的识别文本一律先进这里（__onSpeech 会被
+   stopCv 置空成哑函数——v9 设置页等非聆听态说什么都被吞，「喊米粒不回家」
+   的机制根）。单声「米粒」在任何页面都回家；其余文本只在聆听态转发。 */
+window.__onAsr = function (txt, isFinal) {
+  try {
+    var n = String(txt || '').replace(/[\s，。！？、,.!?!]/g, '');
+    if (isFinal && n === '米粒') {
+      if (window.__F7_FAMILY) return;
+      try { if (window.__V9_CLOSE) window.__V9_CLOSE(); } catch (e) {}
+      try { S.page = ''; goPage('home'); } catch (e) {}
+      try { say('回来了。', 2200); } catch (e) {}
+      return;
+    }
+  } catch (e) {}
+  try { if (window.__cvOn && window.__onSpeech) window.__onSpeech(txt, isFinal); } catch (e) {}
+};
+
 function noteLastSay(t) { window.__lastSay = t; }
 
 /* ============ 药箱问答：这是老人最常问的 ============ */
@@ -3717,6 +3734,9 @@ async function agentSay(text, quiet, opts) {
     onToolBegin: function (tool) {
       /* 只有真动手才收麦，闲聊不进这个回调。 */
       if (typeof CALL !== 'undefined' && CALL.on) { try { callExit('task'); } catch (e) {} }
+      /* 2026-12-07 菲尔特要求：办事开始要有提示——老人不知道「它正在办」，
+         中途去动屏幕会把无障碍流程点乱。 */
+      try { say('正在办，屏幕先别动，我一会儿就好。', 3600, { key: 'task_begin' }); } catch (e) {}
     },
     tools: voiceTools,
     /* 闲聊轮（只挂 3 个只读工具）走精简 systemPrompt，首字延迟大幅下降。 */

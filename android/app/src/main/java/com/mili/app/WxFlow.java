@@ -564,6 +564,32 @@ public class WxFlow {
             finish(false);
             return;
         }
+        /* 🚨 2026-12-07 菲尔特实测「给女儿打视频拨给了李昌洪」：盲点坐标
+           {260,506} 是 11-10 标定的「最常使用第一条」，而最常使用按聊天频率排——
+           测试聊得最多的那个人会排到第一，盲点必拨错人。拨错视频比不办严重。
+           读得到节点树就走 checkContact 整名匹配；读不到（null）一律拒发，
+           如实说读不清，绝不再盲点。 */
+        if (which >= 0) {
+            Boolean ck = checkContact(curWho == null ? "" : curWho);
+            if (ck == null) {
+                flog("节点树读不到结果页，拒发（不再盲点坐标）");
+                lastRefuse = "nosearch:" + Name.clean(curWho == null ? "" : curWho);
+                finish(false);
+                return;
+            }
+            if (ck == Boolean.FALSE) {
+                flog("整名不匹配，拒发");
+                lastRefuse = "nobody:" + Name.clean(curWho == null ? "" : curWho);
+                finish(false);
+                return;
+            }
+            /* ck == true：checkContact 已经点了精确节点，这里只等离开搜索页确认 */
+            ui.postDelayed(new Runnable() { @Override public void run() {
+                if (!inWxSearch()) { flog("整名命中，已进聊天页"); advanceAfterResult(); }
+                else tryResultCandidate(which + 1);
+            } }, 1000);
+            return;
+        }
         final int x = RESULT_CAND_1080[which][0], y = RESULT_CAND_1080[which][1];
         /* 两套基准各点一次：原始 1080 逻辑坐标、按真实屏缩放 */
         tap(x, y, null);

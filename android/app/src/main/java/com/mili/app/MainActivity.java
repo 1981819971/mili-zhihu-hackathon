@@ -1449,8 +1449,14 @@ public class MainActivity extends Activity {
         ui.post(new Runnable() {
             @Override public void run() {
                 if (web == null) return;
-                String js = "window.__onSpeech && window.__onSpeech("
-                        + JSONObject.quote(text) + "," + (isFinal ? "true" : "false") + ")";
+                /* 2026-12-07：改走总路由 __onAsr——__onSpeech 在 stopCv 后被置空，
+                   v9 设置页等非聆听态原生喂的文本全被吞（喊米粒不回家的机制根）。
+                   __onAsr 常驻：单声米粒回家，其余按聆听态转发。老版 APK 没有
+                   __onAsr 时回退 __onSpeech，不炸。 */
+                String js = "window.__onAsr ? window.__onAsr("
+                        + JSONObject.quote(text) + "," + (isFinal ? "true" : "false") + ")"
+                        + " : (window.__onSpeech && window.__onSpeech("
+                        + JSONObject.quote(text) + "," + (isFinal ? "true" : "false") + "))";
                 web.evaluateJavascript(js, null);
             }
         });
