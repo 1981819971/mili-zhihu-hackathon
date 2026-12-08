@@ -58,7 +58,7 @@
    * ======================================================================== */
   const LLM_KEY = 'mili.llm';
   const LLM_PRESETS = {
-    deepseek:    { base: 'https://api.deepseek.com',     model: 'deepseek-flash' },
+    /* deepseek 官方预设已永久移除（2026-12-08 余额烧穿事故） */
     /* 第三方中转站预设已移除：不再把老人的话转给未授权的第三方服务。 */
     siliconflow: { base: 'https://api.siliconflow.cn/v1', model: 'deepseek-ai/DeepSeek-V3' },
     qingcheng:   { base: '', model: '' },
@@ -66,6 +66,13 @@
   };
   function applyLLM(c) {
     if (!c) return;
+    /* 🚨 2026-12-08 永久禁用 DeepSeek 官方直连：真机 localStorage 里 12-04 现场
+       配的官方 key sk-980afc 被夜间主动关怀一夜烧穿（523 次/2 亿 tokens/-0.01 欠费）。
+       任何指向 api.deepseek.com 的配置一律丢弃，回落出厂默认（AI Ping）。 */
+    if (c.base && /api\.deepseek\.com/i.test(String(c.base))) {
+      try { localStorage.removeItem(LLM_KEY); } catch (e) {}
+      return;
+    }
     if (c.base)  DS.base  = c.base;
     if (c.model) DS.model = c.model;
     if (c.key)   DS.key   = c.key;
@@ -959,6 +966,21 @@
         if (!body.tools.length) { delete body.tools; delete body.tool_choice; }
       }
 
+      /* 🚨 2026-12-08 保险丝：DeepSeek 官方账单实锤单次请求 79 万 input tokens
+         （一夜 2 亿/¥8.16）——工具循环里工具结果无限累积，每轮全量重发滚雪球。
+         请求体超 240KB（≈6 万 tokens）就从最旧的消息开始丢，只保 system +
+         最近 6 条 + 当前轮。无论哪条链路膨胀，这里都兜底。 */
+      try {
+        let _raw = body.messages || [];
+        while (JSON.stringify(body).length > 240 * 1024 && _raw.length > 8) {
+          _raw.splice(1, 2);                      // 保住 system（首位），从最旧的对话开始丢
+          body.messages = _raw;
+        }
+        if (_raw.length !== (body.messages || []).length) {
+          console.log('[TRIM] 请求体超限已瘦身: msgs=' + (body.messages || []).length +
+            ' chars=' + JSON.stringify(body).length);
+        }
+      } catch (e) {}
       /* 2026-11-11 深夜查账：把每次请求的真实体量打出来（字符数 + 消息条数 + 带没带图）。
          账单上「平均 5 万 tokens/次」和我们实测的 1 万对不上，只能靠这个抓。 */
       try {
